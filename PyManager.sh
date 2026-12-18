@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 脚本名称: PyManager.sh
-# 版本:     v3.2.0
+# 版本:     v3.2.1
 # 由 ... 融合: PyVersions_pyenv.sh v1.9.2 (解释器管理) + PyStation.sh v1.3.1 (库管理)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
 # 功能描述: Python 环境一体化管理工作站 ——
@@ -14,7 +14,7 @@
 #           bash PyManager.sh 3.13             # 部署 3.13 系列上游最新
 #           bash PyManager.sh 3.12.16          # 优先本地缓存部署精确版本
 #           bash PyManager.sh requirements.txt # 直接按清单进行依赖安装
-#           bash PyManager.sh auto [python命令] # 库纯离线静默部署
+#           bash PyManager.sh auto              # 库纯离线静默部署 (自动搜索 requirements*.txt)
 #           bash PyManager.sh --help           # 显示帮助
 # 退出码:   0 = 成功, 1 = 失败或参数无效
 # 可选环境变量: PYENV_ROOT 自定义 pyenv 目录 (默认 $HOME/.pyenv)
@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-VERSION="3.2.0"
+VERSION="3.2.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -42,7 +42,7 @@ usage() {
   大版本号 (如 3.12):    在线优先获取该系列最新构建 (命中缓存免下载, 断网降级本地)
   精确版本 (如 3.12.16): 优先本地缓存, 本地无则在线检索
   requirements*.txt:     直接按该清单进行依赖安装
-  auto [python命令]:     库纯离线静默部署 (需先制作离线包)
+  auto:                  库纯离线静默部署 (自动搜索 requirements*.txt, 需先制作离线包)
   python命令或路径:      以指定解释器进入库管理
   -h, --help:            显示本帮助
 USAGE
@@ -1287,7 +1287,7 @@ offline_make() {
 
 # ------------------------------------------------------------
 #  auto 静默模式说明（实际执行逻辑内联在启动区）
-#  固定使用 requirements-elab.txt + packages_版本 目录
+#  自动搜索脚本目录下第一个 requirements*.txt + packages_版本 目录
 # ------------------------------------------------------------
 
 offline_run() {
@@ -1404,13 +1404,14 @@ offline_auto_help() {
     echo "=========================================================="
     echo "            [离线部署] auto 静默模式说明"
     echo "=========================================================="
-    echo " 用法: ./PyManager.sh auto [python命令]"
-    echo " 行为: 自动检测当前 Python 版本, 从 packages_版本 目录"
-    echo "       静默安装 requirements-elab.txt 清单, 不显示菜单、"
-    echo "       不暂停, 结束后返回状态码。"
+    echo " 用法: ./PyManager.sh auto"
+    echo " 行为: 自动检测当前 Python 版本, 自动搜索脚本目录下"
+    echo "       第一个 requirements*.txt 清单 (多个时取名称排序"
+    echo "       最前), 从 packages_版本 目录静默离线安装, 不显示"
+    echo "       菜单、不暂停, 结束后返回状态码。"
     echo " 退出码: 0 = 成功, 非 0 = 失败 (供远程部署脚本调用)"
     echo " 示例: ./PyManager.sh auto            # 跟随 pyenv 当前版本"
-    echo "       ./PyManager.sh auto python3.12 # 指定解释器"
+    echo "       ./PyManager.sh auto python3.12 # 可选指定解释器"
     echo "=========================================================="
     pause
 }
@@ -2042,14 +2043,22 @@ if [ "$AUTO_MODE" = "1" ]; then
         echo "[错误] 未检测到 Python 环境！"
         exit 1
     fi
-    if [ ! -f "$SCRIPT_DIR/requirements-elab.txt" ]; then
-        echo "[错误] 找不到依赖清单: requirements-elab.txt"
+    req_file="$(find "$SCRIPT_DIR" -maxdepth 1 -name 'requirements*.txt' -type f 2>/dev/null | sort | head -n1)"
+    if [ -z "$req_file" ]; then
+        echo "[错误] 脚本目录下未找到任何 requirements*.txt 依赖清单"
+        echo "       搜索目录: $SCRIPT_DIR"
         exit 1
+    fi
+    req_count="$(find "$SCRIPT_DIR" -maxdepth 1 -name 'requirements*.txt' -type f 2>/dev/null | wc -l)"
+    if [ "$req_count" -gt 1 ]; then
+        echo "[信息] 检测到 $req_count 个清单文件, 自动选用第一个: $(basename "$req_file")"
+    else
+        echo "[信息] 已自动选择清单: $(basename "$req_file")"
     fi
     pkg_dir="${BASE_PKG_DIR}_${cur_ver}"
     echo "[信息] 正在为 Python $full_ver 纯离线安装依赖 (目录: packages_$cur_ver)..."
     if "$PY" -m pip install --no-index --find-links "$pkg_dir" \
-        -r "$SCRIPT_DIR/requirements-elab.txt"; then
+        -r "$req_file"; then
         echo "[完成] 离线安装成功"
         exit 0
     else

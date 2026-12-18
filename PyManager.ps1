@@ -1,5 +1,5 @@
 ﻿# =========================================================
-#  PyManager  v3.2.0
+#  PyManager  v3.2.1
 #  Python 环境一体化管理工作站 (解释器管理 + 库管理)
 #  由 PyVersions.ps1 v1.10.0 与 PyStation.ps1 v2.0.5 融合而来
 #  下载源: astral-sh/python-build-standalone (持续更新)
@@ -24,7 +24,7 @@
 #            PyManager.ps1 <离线包.tar.gz>    部署指定本地离线包
 #            PyManager.ps1 <python.exe 路径>  以指定解释器进入库管理
 #            PyManager.ps1 requirements.txt   直接按清单依赖安装
-#            PyManager.ps1 auto [python.exe]  库纯离线静默部署
+#            PyManager.ps1 auto              库纯离线静默部署 (自动搜索 requirements*.txt)
 #            PyManager.ps1 -h|--help          显示帮助
 #  退出码:   0 = 成功, 1 = 失败或参数无效
 #  系统要求: Windows 10 (1803+) / Windows 11 / Windows Server 2019/2022/2025
@@ -47,7 +47,7 @@ trap {
     Write-Host ""
     Write-Host "[致命错误] $($_.Exception.Message)" -ForegroundColor Red
     Write-Host "出错位置: 第 $($_.InvocationInfo.ScriptLineNumber) 行: $($_.InvocationInfo.Line.Trim())" -ForegroundColor DarkGray
-    Read-Host "按回车键退出"
+    if (-not $script:AutoMode) { Read-Host "按回车键退出" }
     exit 1
 }
 
@@ -111,7 +111,7 @@ $TarExe      = Join-Path $env:SystemRoot "System32\tar.exe"
 
 
 
-try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.2.0 - Python 环境一体化管理工作站' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.2.1 - Python 环境一体化管理工作站' } catch { }
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
 # ----------------------- 启动参数解析 (兼容 PyVersions 与 PyStation 两种语义) -----------------------
@@ -2598,7 +2598,14 @@ function Get-MinorTag([string]$fullVer) {
 #       "Looking in indexes"/"Requirement already satisfied" 等信息), 退出码也被污染
 function Invoke-PipInstallReq([string[]]$offArgs, [string]$reqPath) {
     Write-Host ''
-    $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+    # 局部关闭 EAP=Stop: pip 的 stderr 输出 (ERROR/WARNING) 不应触发终止错误, 由退出码统一判定
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
     $out | ForEach-Object { Write-Host $_ }
     return $LASTEXITCODE
 }
@@ -3011,17 +3018,24 @@ function Invoke-OfflineRun([string]$reqPath, [string[]]$offArgs, [string]$fullVe
     Show-OnlineMenu
 }
 
-# auto 静默模式: 固定使用 requirements-elab.txt + packages_版本 目录, 纯离线安装
+# auto 静默模式: 自动搜索脚本目录下第一个 requirements*.txt (多个时取名称排序最前) + packages_版本 目录, 纯离线安装
 function Start-AutoOfflineInstall {
     $fullVer = Get-PythonFullVersion
     $curVer  = Get-MinorTag $fullVer
     if (-not $curVer) { Write-Host '[ERROR] 未检测到 Python 环境！' -ForegroundColor Red; exit 1 }
-    $reqElab = Join-Path $script:ScriptDir 'requirements-elab.txt'
-    if (-not (Test-Path $reqElab)) {
-        Write-Host '[ERROR] 找不到依赖清单: requirements-elab.txt' -ForegroundColor Red
+    $reqs = @(Get-ChildItem -LiteralPath $script:ScriptDir -Filter 'requirements*.txt' -File -ErrorAction SilentlyContinue | Sort-Object Name)
+    if ($reqs.Count -eq 0) {
+        Write-Host '[ERROR] 脚本目录下未找到任何 requirements*.txt 依赖清单' -ForegroundColor Red
+        Write-Host "        搜索目录: $script:ScriptDir" -ForegroundColor Red
         exit 1
     }
-    Invoke-OfflineRun $reqElab @('--no-index', "--find-links=$($script:BasePkgDir)_$curVer") $fullVer $curVer 1
+    $reqFile = $reqs[0].FullName
+    if ($reqs.Count -gt 1) {
+        Write-Host "[INFO] 检测到 $($reqs.Count) 个清单文件, 自动选用第一个: $($reqs[0].Name)" -ForegroundColor Cyan
+    } else {
+        Write-Host "[INFO] 已自动选择清单: $($reqs[0].Name)" -ForegroundColor Cyan
+    }
+    Invoke-OfflineRun $reqFile @('--no-index', "--find-links=$($script:BasePkgDir)_$curVer") $fullVer $curVer 1
     exit $LASTEXITCODE
 }
 
@@ -3192,10 +3206,11 @@ function Start-AutoHelp {
     Write-Host '=========================================================='
     Write-Host '            [离线部署] auto 静默模式说明'
     Write-Host '=========================================================='
-    Write-Host ' 用法: PyManager.ps1 auto [python.exe]'
-    Write-Host ' 行为: 自动检测当前 Python 版本, 从 packages_版本 目录'
-    Write-Host '       静默安装 requirements-elab.txt 清单, 不显示菜单、'
-    Write-Host '       不暂停, 结束后返回状态码。'
+    Write-Host ' 用法: PyManager.ps1 auto'
+    Write-Host ' 行为: 自动检测当前 Python 版本, 自动搜索脚本目录下'
+    Write-Host '       第一个 requirements*.txt 清单 (多个时取名称排序'
+    Write-Host '       最前), 从 packages_版本 目录静默离线安装, 不显示'
+    Write-Host '       菜单、不暂停, 结束后返回状态码。'
     Write-Host ' 退出码: 0 = 成功, 非 0 = 失败 (供 Setup-PIP 等远程调用)'
     Write-Host '=========================================================='
     Wait-Pause
@@ -3515,7 +3530,7 @@ function Show-Help {
     Write-Host "  PyManager.ps1 <离线包.tar.gz>    部署指定本地离线压缩包"
     Write-Host "  PyManager.ps1 <python.exe 路径>  以指定解释器进入库管理"
     Write-Host "  PyManager.ps1 requirements.txt   直接按清单进行依赖安装"
-    Write-Host "  PyManager.ps1 auto [python.exe]  库纯离线静默部署"
+    Write-Host "  PyManager.ps1 auto              库纯离线静默部署 (自动搜索 requirements*.txt)"
     Write-Host "  PyManager.ps1 -h|--help          显示本帮助"
     Write-Host ""
     Write-Host "交互主菜单: [1]-[3] 解释器管理 (部署/卸载/切换), [4]-[7] 库管理 (源/在线/离线/诊断)"
@@ -3530,7 +3545,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "    PyManager  " -ForegroundColor Cyan -NoNewline
-    Write-Host "v3.2.0" -ForegroundColor Yellow
+    Write-Host "v3.2.1" -ForegroundColor Yellow
     Write-Host "    Python 环境一体化管理工作站 (解释器 + 库)" -ForegroundColor DarkGray
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "  当前权限: " -NoNewline

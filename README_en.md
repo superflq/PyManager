@@ -6,7 +6,7 @@
 
 ```
   ======================================================
-    PyManager  v3.2.0
+    PyManager  v3.2.1
     Python 环境一体化管理工作站 (解释器 + 库)
   ======================================================
   Privilege : Administrator (writes system registry / system PATH)
@@ -75,7 +75,7 @@ You can also **drag & drop onto the script icon** (Windows): a `requirements*.tx
 | `PyManager.ps1 3.12.16` | Deploy exact version (local first, then online) |
 | `PyManager.ps1 <archive.tar.gz>` | Deploy a specific local archive |
 | `PyManager.ps1 requirements.txt` | Install dependencies from the list, then return to the main menu |
-| `PyManager.ps1 auto [python.exe]` | Silent pure-offline package deploy (requires a prepared bundle) |
+| `PyManager.ps1 auto` | Silent pure-offline package deploy (auto-picks the first requirements*.txt in the script dir; requires a prepared bundle) |
 | `PyManager.ps1 <python.exe path>` | Enter package management with the given interpreter |
 | `-h` / `--help` / `/?` | Show help |
 
@@ -139,8 +139,8 @@ Lightweight: packages only.
 
 | File | Platform | Version |
 |---|---|---|
-| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.6 |
-| `PyStation.sh` | Linux (Debian 12 + pyenv, other system Pythons compatible) | v1.3.2 |
+| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.7 |
+| `PyStation.sh` | Linux (Debian 12 + pyenv, other system Pythons compatible) | v1.3.3 |
 
 Same capabilities as PyManager's [4]-[7] (mirrors / online install / offline deploy / diagnostics), with drag & drop for `requirements*.txt` and `python.exe`.
 

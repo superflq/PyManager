@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  PyStation.sh v1.3.2 - Python 库在线/离线一体化管理工具 (Linux 版)
+#  PyStation.sh v1.3.3 - Python 库在线/离线一体化管理工具 (Linux 版)
 #  平台: Debian 12 + pyenv (兼容其他系统 Python 管理)
 #  移植自: PyStation.bat v1.2.0 (Windows)
 #  功能: 配置源管理 | 在线安装(依赖/单库/PyTorch/升级pip/临时源)
@@ -8,12 +8,12 @@
 #        pyenv 版本管理
 #  用法: ./PyStation.sh [python命令或路径]
 #        ./PyStation.sh requirements.txt    <- 直接用该清单进行依赖安装
-#        ./PyStation.sh auto [python命令]   <- 纯离线静默部署
+#        ./PyStation.sh auto               <- 纯离线静默部署 (自动搜索 requirements*.txt)
 #  注意: 本脚本必须为 LF 行尾、UTF-8 编码。
 #        若从 Windows 拷贝, 先执行: sed -i 's/\r$//' PyStation.sh
 # ============================================================
 
-VERSION="1.3.2"
+VERSION="1.3.3"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -142,14 +142,22 @@ if [ "$AUTO_MODE" = "1" ]; then
         echo "[错误] 未检测到 Python 环境！"
         exit 1
     fi
-    if [ ! -f "$SCRIPT_DIR/requirements-elab.txt" ]; then
-        echo "[错误] 找不到依赖清单: requirements-elab.txt"
+    req_file="$(find "$SCRIPT_DIR" -maxdepth 1 -name 'requirements*.txt' -type f 2>/dev/null | sort | head -n1)"
+    if [ -z "$req_file" ]; then
+        echo "[错误] 脚本目录下未找到任何 requirements*.txt 依赖清单"
+        echo "       搜索目录: $SCRIPT_DIR"
         exit 1
+    fi
+    req_count="$(find "$SCRIPT_DIR" -maxdepth 1 -name 'requirements*.txt' -type f 2>/dev/null | wc -l)"
+    if [ "$req_count" -gt 1 ]; then
+        echo "[信息] 检测到 $req_count 个清单文件, 自动选用第一个: $(basename "$req_file")"
+    else
+        echo "[信息] 已自动选择清单: $(basename "$req_file")"
     fi
     pkg_dir="${BASE_PKG_DIR}_${cur_ver}"
     echo "[信息] 正在为 Python $full_ver 纯离线安装依赖 (目录: packages_$cur_ver)..."
     if "$PY" -m pip install --no-index --find-links "$pkg_dir" \
-        -r "$SCRIPT_DIR/requirements-elab.txt"; then
+        -r "$req_file"; then
         echo "[完成] 离线安装成功"
         exit 0
     else
@@ -644,7 +652,7 @@ offline_make() {
 
 # ------------------------------------------------------------
 #  auto 静默模式说明（实际执行逻辑内联在启动区）
-#  固定使用 requirements-elab.txt + packages_版本 目录
+#  自动搜索脚本目录下第一个 requirements*.txt + packages_版本 目录
 # ------------------------------------------------------------
 
 offline_run() {
@@ -761,10 +769,11 @@ offline_auto_help() {
     echo "=========================================================="
     echo "            [离线部署] auto 静默模式说明"
     echo "=========================================================="
-    echo " 用法: ./PyStation.sh auto [python命令]"
-    echo " 行为: 自动检测当前 Python 版本, 从 packages_版本 目录"
-    echo "       静默安装 requirements-elab.txt 清单, 不显示菜单、"
-    echo "       不暂停, 结束后返回状态码。"
+    echo " 用法: ./PyStation.sh auto"
+    echo " 行为: 自动检测当前 Python 版本, 自动搜索脚本目录下"
+    echo "       第一个 requirements*.txt 清单 (多个时取名称排序"
+    echo "       最前), 从 packages_版本 目录静默离线安装, 不显示"
+    echo "       菜单、不暂停, 结束后返回状态码。"
     echo " 退出码: 0 = 成功, 非 0 = 失败 (供远程部署脚本调用)"
     echo " 示例: ./PyStation.sh auto            # 跟随 pyenv 当前版本"
     echo "       ./PyStation.sh auto python3.12 # 指定解释器"

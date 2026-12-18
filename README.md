@@ -6,7 +6,7 @@
 
 ```
   ======================================================
-    PyManager  v3.2.0
+    PyManager  v3.2.1
     Python 环境一体化管理工作站 (解释器 + 库)
   ======================================================
   当前权限: 管理员 (写入系统级注册表 / 系统 PATH)
@@ -75,7 +75,7 @@ bash PyManager.sh
 | `PyManager.ps1 3.12.16` | 直接部署精确版本（本地优先，本地无则在线） |
 | `PyManager.ps1 <离线包.tar.gz>` | 部署指定本地离线压缩包 |
 | `PyManager.ps1 requirements.txt` | 直接按清单进行依赖安装，完成后回主菜单 |
-| `PyManager.ps1 auto [python.exe]` | 库纯离线静默部署（需先制作离线包） |
+| `PyManager.ps1 auto` | 库纯离线静默部署（自动搜索目录下第一个 requirements*.txt，需先制作离线包） |
 | `PyManager.ps1 <python.exe 路径>` | 以指定解释器进入库管理 |
 | `-h` / `--help` / `/?` | 显示帮助 |
 
@@ -139,8 +139,8 @@ powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1 3.12.16    # 直接�
 
 | 文件 | 平台 | 版本 |
 |---|---|---|
-| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.6 |
-| `PyStation.sh` | Linux（Debian 12 + pyenv，兼容其他系统 Python） | v1.3.2 |
+| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.7 |
+| `PyStation.sh` | Linux（Debian 12 + pyenv，兼容其他系统 Python） | v1.3.3 |
 
 功能与 PyManager 的 [4]-[7] 一致（镜像源 / 在线安装 / 离线部署 / 环境诊断），支持拖拽 `requirements*.txt` 与 `python.exe` 运行。
 

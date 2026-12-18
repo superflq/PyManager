@@ -1,5 +1,5 @@
 ﻿# ==================================================================
-#  PyStation.ps1 v2.0.6 - Python 库在线/离线一体化管理工具
+#  PyStation.ps1 v2.0.7 - Python 库在线/离线一体化管理工具
 #  全功能转写自 PyStation.bat v1.6.0 (cmd -> PowerShell), 中文界面
 #  功能等价项:
 #    - pip.ini 镜像源管理（查看/切换/恢复/自定义）
@@ -7,7 +7,7 @@
 #    - 离线部署: 制作离线包 / 仓库管理 / 清理 / auto 静默模式
 #    - 环境诊断: 环境信息 / 库清单 / 查询 / 导出 requirements / 清缓存
 #    - 拖拽 python.exe 或 requirements*.txt 到脚本图标上运行
-#    - PyStation.ps1 auto [python.exe]  远程静默部署
+#    - PyStation.ps1 auto               远程静默部署 (自动搜索 requirements*.txt)
 #  用法:
 #    powershell.exe -ExecutionPolicy Bypass -File PyStation.ps1
 #  要求: Windows PowerShell 5.1+, UTF-8 with BOM 编码
@@ -19,7 +19,7 @@ param(
 )
 
 $script:ErrorActionPreference = 'Stop'
-try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.6 - Python 库在线/离线一体化管理工具' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.7 - Python 库在线/离线一体化管理工具' } catch { }
 
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
@@ -260,7 +260,14 @@ function Get-MinorTag([string]$fullVer) {
 #       "Looking in indexes"/"Requirement already satisfied" 等信息), 退出码也被污染
 function Invoke-PipInstallReq([string[]]$offArgs, [string]$reqPath) {
     Write-Host ''
-    $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+    # 局部关闭 EAP=Stop: pip 的 stderr 输出 (ERROR/WARNING) 不应触发终止错误, 由退出码统一判定
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
     $out | ForEach-Object { Write-Host $_ }
     return $LASTEXITCODE
 }
@@ -673,17 +680,24 @@ function Invoke-OfflineRun([string]$reqPath, [string[]]$offArgs, [string]$fullVe
     Show-OnlineMenu
 }
 
-# auto 静默模式: 固定使用 requirements-elab.txt + packages_版本 目录, 纯离线安装
+# auto 静默模式: 自动搜索脚本目录下第一个 requirements*.txt (多个时取名称排序最前) + packages_版本 目录, 纯离线安装
 function Start-AutoOfflineInstall {
     $fullVer = Get-PythonFullVersion
     $curVer  = Get-MinorTag $fullVer
     if (-not $curVer) { Write-Host '[ERROR] 未检测到 Python 环境！' -ForegroundColor Red; exit 1 }
-    $reqElab = Join-Path $script:ScriptDir 'requirements-elab.txt'
-    if (-not (Test-Path $reqElab)) {
-        Write-Host '[ERROR] 找不到依赖清单: requirements-elab.txt' -ForegroundColor Red
+    $reqs = @(Get-ChildItem -LiteralPath $script:ScriptDir -Filter 'requirements*.txt' -File -ErrorAction SilentlyContinue | Sort-Object Name)
+    if ($reqs.Count -eq 0) {
+        Write-Host '[ERROR] 脚本目录下未找到任何 requirements*.txt 依赖清单' -ForegroundColor Red
+        Write-Host "        搜索目录: $script:ScriptDir" -ForegroundColor Red
         exit 1
     }
-    Invoke-OfflineRun $reqElab @('--no-index', "--find-links=$($script:BasePkgDir)_$curVer") $fullVer $curVer 1
+    $reqFile = $reqs[0].FullName
+    if ($reqs.Count -gt 1) {
+        Write-Host "[INFO] 检测到 $($reqs.Count) 个清单文件, 自动选用第一个: $($reqs[0].Name)" -ForegroundColor Cyan
+    } else {
+        Write-Host "[INFO] 已自动选择清单: $($reqs[0].Name)" -ForegroundColor Cyan
+    }
+    Invoke-OfflineRun $reqFile @('--no-index', "--find-links=$($script:BasePkgDir)_$curVer") $fullVer $curVer 1
     exit $LASTEXITCODE
 }
 
@@ -854,10 +868,11 @@ function Start-AutoHelp {
     Write-Host '=========================================================='
     Write-Host '            [离线部署] auto 静默模式说明'
     Write-Host '=========================================================='
-    Write-Host ' 用法: PyStation.ps1 auto [python.exe]'
-    Write-Host ' 行为: 自动检测当前 Python 版本, 从 packages_版本 目录'
-    Write-Host '       静默安装 requirements-elab.txt 清单, 不显示菜单、'
-    Write-Host '       不暂停, 结束后返回状态码。'
+    Write-Host ' 用法: PyStation.ps1 auto'
+    Write-Host ' 行为: 自动检测当前 Python 版本, 自动搜索脚本目录下'
+    Write-Host '       第一个 requirements*.txt 清单 (多个时取名称排序'
+    Write-Host '       最前), 从 packages_版本 目录静默离线安装, 不显示'
+    Write-Host '       菜单、不暂停, 结束后返回状态码。'
     Write-Host ' 退出码: 0 = 成功, 非 0 = 失败 (供 Setup-PIP 等远程调用)'
     Write-Host '=========================================================='
     Wait-Pause
@@ -1081,7 +1096,7 @@ function Show-OnlineMenu {
 function Show-MainMenu {
     Invoke-ClearScreen
     Write-Host '=========================================================='
-    Write-Host '        PyStation v2.0.6 - Python 库一体化管理工作站'
+    Write-Host '        PyStation v2.0.7 - Python 库一体化管理工作站'
     Write-Host '=========================================================='
     Write-Host ' [环境信息]'
     Write-Host "  Python  : $script:PyDesc"
