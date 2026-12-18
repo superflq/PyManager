@@ -4,9 +4,11 @@ English | [简体中文](README.md)
 
 An interactive PowerShell tool to install, switch, and uninstall **standalone Python** builds ([python-build-standalone](https://github.com/astral-sh/python-build-standalone)) on Windows — with full **multi-version coexistence** support. No installer, no admin rights required (unless you choose an All-Users location), no Python needed beforehand.
 
+The same repo also ships **PyStation**, a Python package management tool for Windows and Linux — see the [PyStation section](#pystation--python-package-manager-bundled) near the end.
+
 ```
   ======================================================
-    PyVersions  v1.8.5
+    PyVersions  v1.10.0
     Python 独立版 (install_only) 管理工具
   ======================================================
   当前权限: 管理员 (写入系统级注册表 / 系统 PATH)
@@ -27,7 +29,8 @@ An interactive PowerShell tool to install, switch, and uninstall **standalone Py
 - **LAN proxy acceleration** — before downloads, a list of LAN proxy candidates (200 ms TCP probe each) is tried first; the first reachable one is used as the download proxy. Falls back to the system proxy, then direct connection. Behavior is identical to the Linux sibling `PyVersions_pyenv.sh`.
 - **Resilient download** — automatic mirror fallback when GitHub direct fails (`ghfast.top`, `gh-proxy.com`); archives downloaded online are kept in the script directory and automatically become offline candidates next time (cache loop).
 - **Integrity self-check with fallback** — every build is extracted to a temp dir and health-checked (`import glob, pathlib, pip`) *before* touching your installation; a defective build automatically falls back to the next-newest candidate. The whole install directory is replaced atomically — no mixed old/new stdlib.
-- **Idempotent deploy** — when the target directory already exists, **keep the existing install** is the default (just press Enter); overwrite or relocating requires explicit confirmation, so re-running never wipes your third-party packages by accident.
+- **Idempotent deploy** — when the target directory already exists, **keep the existing install** is the default (just press Enter); overwrite, repair, or relocating requires explicit confirmation, so re-running never wipes your third-party packages by accident.
+- **One-keystroke registry & PATH repair (new in v1.10.0, Windows only)** — after reinstalling Windows, when the install directory (e.g. `D:\Python\python3.12`) is still intact, pick `[R]` in the deploy flow to restore the PEP 514 registry entries, `.py`/`.pyc`/`.pyw` file associations, and PATH **without touching a single existing file** — no re-extraction needed.
 - **Full environment integration** — PEP 514 registry entries (`HKLM`/`HKCU` with automatic privilege-based fallback), `.py`/`.pyc`/`.pyw` file associations, PATH setup (deduplicated, prepended), and a `WM_SETTINGCHANGE` broadcast so new terminals work immediately.
 - **Multi-version coexistence** — each version lives in its own directory (e.g. `D:\Python\python3.12`, `D:\Python\python3.13`). Version-pinned `pip3.12.bat` / `pip3.13.bat` launchers in each `Scripts` folder make `pip` unambiguous.
 - **Safe uninstall** — removes the registry keys, file associations, and PATH entries for a chosen version, optionally the install directory too (with a type-the-version confirmation). Orphaned PATH entries are detected even without registry references.
@@ -109,7 +112,7 @@ Three built-in choices at install time (or type any custom path):
 | 2 | `%ProgramFiles%\Python<XY>` (resolved via `%ProgramW6432%` in the script) | Official-installer convention, All Users (needs admin) |
 | 3 | `%LocalAppData%\Programs\Python\Python<XY>` | Official-installer convention, current user |
 
-`<XY>` is the version without the dot, e.g. `Python312`. Missing parent folders of a custom path are created automatically (level by level); unreachable drives / network shares are rejected immediately at selection time; the install directory cannot be a drive or share root. When the target directory exists you choose **overwrite / keep existing (default) / relocate** — pressing Enter keeps the existing install, so idempotent re-runs never wipe third-party packages by accident.
+`<XY>` is the version without the dot, e.g. `Python312`. Missing parent folders of a custom path are created automatically (level by level); unreachable drives / network shares are rejected immediately at selection time; the install directory cannot be a drive or share root. When the target directory exists you choose **overwrite / repair registry & PATH (new in v1.10.0, restores after an OS reinstall) / keep existing (default) / relocate** — pressing Enter keeps the existing install, so idempotent re-runs never wipe third-party packages by accident.
 
 ### LAN proxy acceleration
 
@@ -153,6 +156,37 @@ Nothing to do — PyVersions deletes the bad archive and falls back to the next-
 
 **Q: Does it touch existing official Python installations?**
 Uninstall/clean only targets the version you type in. Switching primary versions only reorders PATH and rewrites associations.
+
+## PyStation — Python package manager (bundled)
+
+| Script | Platform | Version | Purpose |
+|---|---|---|---|
+| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.1 | All-in-one online/offline Python package manager |
+| `PyStation.sh` | Linux (Debian 12 + pyenv, works with other system Pythons) | v1.3.0 | Linux sibling with the same features |
+
+Highlights:
+
+- **Mirror management** — view, switch, restore, and customize pip.ini / pip.conf mirrors
+- **Online install** — requirements install / single package / PyTorch (CUDA-aware) / pip toolchain upgrade / temporary index
+- **Offline deploy** — build offline bundles, manage offline repos, `auto` silent offline deployment (`PyStation.ps1 auto [python.exe]`)
+- **Environment diagnostics** — environment info / installed packages / query / export requirements / cache cleanup
+
+Usage:
+
+```powershell
+# Windows (drag & drop python.exe or requirements*.txt onto the script also works)
+powershell.exe -ExecutionPolicy Bypass -File PyStation.ps1
+powershell.exe -ExecutionPolicy Bypass -File PyStation.ps1 requirements.txt
+```
+
+```bash
+# Linux
+./PyStation.sh                    # interactive menu
+./PyStation.sh requirements.txt   # install straight from a requirements file
+./PyStation.sh auto               # silent offline deployment
+```
+
+> `PyStation.sh` must stay LF-ended and UTF-8 encoded; after copying from Windows run `sed -i 's/\r$//' PyStation.sh`.
 
 ## License
 

@@ -1,8 +1,8 @@
 #!/bin/bash
 # ==============================================================================
 # 脚本名称: PyVersions_pyenv.sh
-# 版本:     v1.8.5 (定稿) (与 PyVersions.ps1 同步演进)
-# 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
+# 版本:     v1.9.0 (定稿) (与 PyVersions.ps1 同步演进)
+# 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64 / i686)
 # 功能描述: 免编译一键安装指定版本 Python —— 使用 python-build-standalone
 #           官方预编译包(含 SHA256 完整性校验与标准库/pip 健康自检), 由 pyenv 统一管理,
 #           不修改系统全局默认 Python。
@@ -69,6 +69,7 @@ ARCH=$(uname -m)
 case "$ARCH" in
     x86_64)  URL_ARCH="x86_64-unknown-linux-gnu" ;;
     aarch64) URL_ARCH="aarch64-unknown-linux-gnu" ;;
+    i686|i386) URL_ARCH="i686-unknown-linux-gnu" ;;
     *)
         echo "错误: 不支持的架构: $ARCH"
         exit 1

@@ -4,9 +4,11 @@
 
 一个交互式 PowerShell 工具，用于在 Windows 上安装、切换、卸载 **Python 独立版**（[python-build-standalone](https://github.com/astral-sh/python-build-standalone)），原生支持**多版本共存**。无需安装器、无需预先安装 Python，除 All Users 目录外无需管理员权限。
 
+同仓库还提供 Python 库管理工具 **PyStation**（Windows / Linux 双版本），见文末 [PyStation 章节](#pystation--python-库管理工具)。
+
 ```
   ======================================================
-    PyVersions  v1.8.5
+    PyVersions  v1.10.0
     Python 独立版 (install_only) 管理工具
   ======================================================
   当前权限: 管理员 (写入系统级注册表 / 系统 PATH)
@@ -27,7 +29,8 @@
 - **局域网代理加速** — 下载前优先 TCP 探测局域网代理列表（默认 200ms 超时），连通即启用；未命中再回退系统代理 / 直连，与 Linux 版 `PyVersions_pyenv.sh` 行为一致。
 - **下载稳健** — GitHub 直连失败自动切换镜像（`ghfast.top`、`gh-proxy.com`）；在线下载的压缩包保留在脚本目录，下次自动成为离线候选（缓存闭环）。
 - **自检 + 自动回退** — 每个构建先解压到临时目录做健康检查（`import glob, pathlib, pip`），通过后才替换正式目录；缺陷构建自动回退次新候选。整体替换安装目录，绝不新旧 stdlib 混杂。
-- **幂等部署** — 目标目录已存在时默认**保留现有安装**（回车即跳过），确认后才覆盖或更换目录，避免误清第三方包。
+- **幂等部署** — 目标目录已存在时默认**保留现有安装**（回车即跳过），确认后才覆盖、修复或更换目录，避免误清第三方包。
+- **注册表与 PATH 一键修复（v1.10.0 新增，仅 Windows）** — 重装系统后安装目录（如 `D:\Python\python3.12`）文件仍在时，部署流程选 `[R]` 即可**不动现有文件**，直接恢复 PythonCore 注册表、`.py`/`.pyc`/`.pyw` 文件关联与 PATH 环境变量，免重新解压安装。
 - **环境全自动集成** — PEP 514 注册表（`HKLM`/`HKCU` 按权限自动降级）、`.py`/`.pyc`/`.pyw` 文件关联、PATH 去重置前、`WM_SETTINGCHANGE` 广播（新开终端即刻可用）。
 - **多版本共存** — 每个版本独立目录（如 `D:\Python\python3.12`、`python3.13`）；各 `Scripts` 下生成版本锁定的 `pip3.12.bat` / `pip3.13.bat`，不受 PATH 顺序影响。
 - **安全卸载** — 按版本删除注册表键 / 文件关联 / PATH 条目，可选连同安装目录（需完整输入版本号二次确认）；孤儿 PATH 条目（无注册表引用）也能识别清理。
@@ -109,7 +112,7 @@ powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1 3.12.16
 | 2 | `%ProgramFiles%\Python<XY>`（脚本内经 `%ProgramW6432%` 解析，避开 32 位进程重定向） | 官方安装器惯例，All Users（需管理员） |
 | 3 | `%LocalAppData%\Programs\Python\Python<XY>` | 官方安装器惯例，当前用户 |
 
-`<XY>` 为去掉点号的版本号，如 `Python312`。自定义路径的父级目录不存在时会自动**逐层创建**；不可达的盘符 / 网络共享在选择时即时拦截提示；安装目录不能位于盘根 / 共享根。目标目录已存在时可选 **覆盖安装 / 保留现有安装（默认）/ 更换目录**——直接回车保留现有安装，幂等重跑不会误清第三方包。
+`<XY>` 为去掉点号的版本号，如 `Python312`。自定义路径的父级目录不存在时会自动**逐层创建**；不可达的盘符 / 网络共享在选择时即时拦截提示；安装目录不能位于盘根 / 共享根。目标目录已存在时可选 **覆盖安装 / 修复注册表与 PATH（v1.10.0 新增，重装系统后恢复）/ 保留现有安装（默认）/ 更换目录**——直接回车保留现有安装，幂等重跑不会误清第三方包。
 
 ### 局域网代理加速
 
@@ -153,6 +156,37 @@ powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1 3.12.16
 
 **Q: 会影响已有的官方 Python 安装吗？**
 清理/卸载只针对你输入的那个版本；切换主用只调整 PATH 顺序与关联指向。
+
+## PyStation — Python 库管理工具（同仓库附赠）
+
+| 脚本 | 平台 | 版本 | 说明 |
+|---|---|---|---|
+| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.1 | Python 库在线/离线一体化管理 |
+| `PyStation.sh` | Linux（Debian 12 + pyenv，兼容其他系统 Python） | v1.3.0 | 同功能 Linux 版 |
+
+功能概览：
+
+- **镜像源管理** — pip.ini / pip.conf 镜像源查看、切换、恢复、自定义
+- **在线安装** — requirements 依赖安装 / 单库安装 / PyTorch（CUDA 适配）/ pip 工具链升级 / 临时源
+- **离线部署** — 制作离线包、离线仓库管理、`auto` 纯离线静默部署（`PyStation.ps1 auto [python.exe]`）
+- **环境诊断** — 环境信息 / 库清单 / 查询 / 导出 requirements / 清理缓存
+
+用法：
+
+```powershell
+# Windows（支持拖拽 python.exe 或 requirements*.txt 到脚本图标运行）
+powershell.exe -ExecutionPolicy Bypass -File PyStation.ps1
+powershell.exe -ExecutionPolicy Bypass -File PyStation.ps1 requirements.txt
+```
+
+```bash
+# Linux
+./PyStation.sh                    # 交互菜单
+./PyStation.sh requirements.txt   # 直接按清单安装
+./PyStation.sh auto               # 纯离线静默部署
+```
+
+> `PyStation.sh` 必须保持 LF 行尾、UTF-8 编码；从 Windows 拷贝后先执行 `sed -i 's/\r$//' PyStation.sh`。
 
 ## 许可证
 
