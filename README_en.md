@@ -165,13 +165,13 @@ The fusion of PyVersions and PyStation: one script manages both **Python interpr
 
 | File | Platform | Version |
 |---|---|---|
-| `PyManager.ps1` | Windows PowerShell 5.1+ | v3.0.0 |
-| `PyManager.sh` | Linux (CentOS 7+ / Debian 10+ / Ubuntu 18.04+, pyenv-hosted) | v3.0.0 |
+| `PyManager.ps1` | Windows PowerShell 5.1+ | v3.0.1 |
+| `PyManager.sh` | Linux (CentOS 7+ / Debian 10+ / Ubuntu 18.04+, pyenv-hosted) | v3.0.1 |
 
 Main menu (flattened — every function one keystroke away):
 
 ```
-  PyManager  v3.0.0
+  PyManager  v3.0.1
   Python 环境一体化管理工作站 (解释器 + 库)
   ------------------------------------------------------
   [1] 部署 Python              (offline + online, registry/PATH integrated)

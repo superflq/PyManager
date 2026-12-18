@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 脚本名称: PyManager.sh
-# 版本:     v3.0.0
+# 版本:     v3.0.1
 # 由 ... 融合: PyVersions_pyenv.sh v1.9.0 (解释器管理) + PyStation.sh v1.3.0 (库管理)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
 # 功能描述: Python 环境一体化管理工作站 ——
@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-VERSION="3.0.0"
+VERSION="3.0.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -32,6 +32,8 @@ AUTO_MODE=0
 REQ_PRESET=""
 INPUT_VERSION=""
 PY="python"
+TEMP_SRC_ARGS=()      # 临时源参数 (set -u 下未初始化数组会在 menu_online 报 unbound variable)
+TEMP_SRC_DESC=""
 usage() {
     cat << 'USAGE'
 用法: bash PyManager.sh [参数]
@@ -1924,10 +1926,25 @@ ensure_py() {
     return 1
 }
 
+# 主菜单状态行静默探测: 当前 PY -> pyenv 首个已装版本, 全程不交互不打扰
+# 每轮主循环调用, 保证首屏与部署/卸载操作后状态行都能正确刷新
+silent_detect_py() {
+    "$PY" -c "import sys" >/dev/null 2>&1 && return 0
+    local first
+    first="$("$PYENV_ROOT/bin/pyenv" versions --bare 2>/dev/null | grep -v '^[[:space:]]*$' | head -n1)"
+    if [ -n "$first" ] && "$PYENV_ROOT/versions/$first/bin/python3" -c "import sys" >/dev/null 2>&1; then
+        PY="$PYENV_ROOT/versions/$first/bin/python3"
+        return 0
+    fi
+    PY="python"
+    return 1
+}
+
 # ---------- PyManager: 统一主菜单 (扁平化) ----------
 main_menu() {
     while true; do
         clear
+        silent_detect_py >/dev/null 2>&1
         echo "=========================================================="
         echo "      PyManager v$VERSION - Python 环境一体化管理工作站"
         echo "=========================================================="

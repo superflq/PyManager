@@ -1,5 +1,5 @@
 ﻿# =========================================================
-#  PyManager  v3.0.0
+#  PyManager  v3.0.1
 #  Python 环境一体化管理工作站 (解释器管理 + 库管理)
 #  由 PyVersions.ps1 v1.10.0 与 PyStation.ps1 v2.0.1 融合而来
 #  下载源: astral-sh/python-build-standalone (持续更新)
@@ -102,7 +102,7 @@ $SevenZipExe = "C:\Program Files\7-Zip\7z.exe"
 $TarExe      = Join-Path $env:SystemRoot "System32\tar.exe"
 
 
-try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.0.0 - Python 环境一体化管理工作站' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.0.1 - Python 环境一体化管理工作站' } catch { }
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
 # ----------------------- 启动参数解析 (兼容 PyVersions 与 PyStation 两种语义) -----------------------
@@ -3376,9 +3376,10 @@ $script:PipCacheDir = if (Test-Path (Join-Path $script:ScriptDir 'pip_cache')) {
 
 # 标记库管理子系统就绪 (解释器可用); 首次就绪时做一次当前源连通性预检
 function Set-StationReady {
+    param([switch]$SkipSourcePrecheck)
     $r = Invoke-PyCapture @('-c', "import sys, platform; print(platform.python_version() + '  -  ' + sys.executable)")
     if ($r.Ok -and $r.Output) { $script:PyDesc = $r.Output } else { $script:PyDesc = $script:Py }
-    if (-not $script:SourcePrechecked) {
+    if (-not $script:SourcePrechecked -and -not $SkipSourcePrecheck) {
         $script:SourcePrechecked = $true
         $src0 = Get-CurrentPipSource
         if ($src0) { Test-SourceReachability $src0 }
@@ -3417,6 +3418,33 @@ function Ensure-StationEnv {
     return $false
 }
 
+# 主菜单状态行静默探测: 当前解释器 -> PATH python -> 已注册版本, 全程不交互不打扰
+# 每轮主循环调用, 保证首屏与部署/卸载操作后状态行都能正确刷新
+function Initialize-StationSilent {
+    if ($script:StationReady -and (Test-PythonAvailable)) { return }
+    $script:StationReady = $false
+
+    if (Test-PythonAvailable) {
+        $null = Set-StationReady -SkipSourcePrecheck
+        return
+    }
+
+    # PATH 无 python 时, 尝试已注册版本中第一个可用解释器 (与 [4]-[7] 引导顺序一致)
+    $regs = @(Get-RegisteredPythons | Where-Object {
+        $_.InstallPath -and (Test-Path (Join-Path $_.InstallPath 'python.exe'))
+    })
+    foreach ($r in $regs) {
+        $script:Py = Join-Path $r.InstallPath 'python.exe'
+        if (Test-PythonAvailable) {
+            $null = Set-StationReady -SkipSourcePrecheck
+            return
+        }
+    }
+
+    $script:Py = 'python'   # 无任何可用解释器, 恢复默认, 留给 [4]-[7] 引导
+    $script:StationReady = $false
+}
+
 # ======================= 帮助 =======================
 
 function Show-Help {
@@ -3445,7 +3473,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "    PyManager  " -ForegroundColor Cyan -NoNewline
-    Write-Host "v3.0.0" -ForegroundColor Yellow
+    Write-Host "v3.0.1" -ForegroundColor Yellow
     Write-Host "    Python 环境一体化管理工作站 (解释器 + 库)" -ForegroundColor DarkGray
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "  当前权限: " -NoNewline
@@ -3514,6 +3542,7 @@ if ($DeployVersion) {
 # ----------------------- 交互主菜单循环 -----------------------
 
 while ($true) {
+    Initialize-StationSilent
     Show-MainMenu
     $choice = Read-Input "请输入选项编号"
     if ($null -eq $choice) { break }   # 输入流结束 (EOF), 退出

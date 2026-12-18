@@ -165,13 +165,13 @@ PyVersions 与 PyStation 的融合版：一个脚本同时管理 **Python 解释
 
 | 文件 | 平台 | 版本 |
 |---|---|---|
-| `PyManager.ps1` | Windows PowerShell 5.1+ | v3.0.0 |
-| `PyManager.sh` | Linux（CentOS 7+ / Debian 10+ / Ubuntu 18.04+，pyenv 托管） | v3.0.0 |
+| `PyManager.ps1` | Windows PowerShell 5.1+ | v3.0.1 |
+| `PyManager.sh` | Linux（CentOS 7+ / Debian 10+ / Ubuntu 18.04+，pyenv 托管） | v3.0.1 |
 
 主菜单（扁平化，直接呈现全部功能）：
 
 ```
-  PyManager  v3.0.0
+  PyManager  v3.0.1
   Python 环境一体化管理工作站 (解释器 + 库)
   ------------------------------------------------------
   [1] 部署 Python              (离线包 + 在线下载, 注册表/PATH 自动集成)
