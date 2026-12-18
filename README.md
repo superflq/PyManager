@@ -4,7 +4,9 @@
 
 一个交互式 PowerShell 工具，用于在 Windows 上安装、切换、卸载 **Python 独立版**（[python-build-standalone](https://github.com/astral-sh/python-build-standalone)），原生支持**多版本共存**。无需安装器、无需预先安装 Python，除 All Users 目录外无需管理员权限。
 
-同仓库还提供 Python 库管理工具 **PyStation**（Windows / Linux 双版本），见文末 [PyStation 章节](#pystation--python-库管理工具)。
+同仓库还提供 Python 库管理工具 **PyStation**（Windows / Linux 双版本），以及两者的融合版 **PyManager**（推荐，见下文 [PyManager 章节](#pymanager--一体化融合版推荐)）。
+
+> **新用户建议直接使用 PyManager** —— 一个脚本覆盖解释器管理 + 库管理全部能力。
 
 ```
   ======================================================
@@ -156,6 +158,50 @@ powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1 3.12.16
 
 **Q: 会影响已有的官方 Python 安装吗？**
 清理/卸载只针对你输入的那个版本；切换主用只调整 PATH 顺序与关联指向。
+
+## PyManager — 一体化融合版（推荐）
+
+PyVersions 与 PyStation 的融合版：一个脚本同时管理 **Python 解释器**（部署 / 修复 / 卸载 / 切换）与 **第三方库**（源 / 在线 / 离线 / 诊断），每平台一个文件。
+
+| 文件 | 平台 | 版本 |
+|---|---|---|
+| `PyManager.ps1` | Windows PowerShell 5.1+ | v3.0.0 |
+| `PyManager.sh` | Linux（CentOS 7+ / Debian 10+ / Ubuntu 18.04+，pyenv 托管） | v3.0.0 |
+
+主菜单（扁平化，直接呈现全部功能）：
+
+```
+  PyManager  v3.0.0
+  Python 环境一体化管理工作站 (解释器 + 库)
+  ------------------------------------------------------
+  [1] 部署 Python              (离线包 + 在线下载, 注册表/PATH 自动集成)
+  [2] 清理 / 卸载指定版本      (注册表 / PATH / 文件)
+  [3] 查看已注册版本           (可切换主用版本)
+  [4] 配置 pip 镜像源          (查看 / 切换 / 恢复 / 自定义)
+  [5] 在线安装                 (依赖 / 单库 / PyTorch / 升级 pip)
+  [6] 离线部署                 (制作离线包 / 仓库管理 / auto 静默)
+  [7] 环境诊断                 (库清单 / 查询 / 导出 requirements / 清缓存)
+  [0] 退出
+```
+
+融合增益：
+
+- **解释器 → 库 无缝衔接** — 部署完成即可进入库管理；库管理自动发现已注册解释器（Windows 读 PEP 514 注册表，Linux 走 pyenv 已装版本引导选择），无需拖拽指定
+- **离线机一条龙** — 部署离线解释器 + `auto` 纯离线装库，一个脚本一次运行完成
+- **交互底座去重** — 两套脚本共用的输入/探测/代理逻辑合并为一份实现
+- **启动参数全兼容** — `3.12` 部署版本 / `*.tar.gz` 部署本地离线包 / `requirements.txt` 直接装库 / `auto [python]` 静默部署 / `<python.exe 路径>` 指定解释器
+
+```powershell
+# Windows
+powershell.exe -ExecutionPolicy Bypass -File PyManager.ps1
+powershell.exe -ExecutionPolicy Bypass -File PyManager.ps1 3.12
+```
+
+```bash
+# Linux
+bash PyManager.sh
+bash PyManager.sh 3.12.16
+```
 
 ## PyStation — Python 库管理工具（同仓库附赠）
 

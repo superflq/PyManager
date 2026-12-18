@@ -4,7 +4,9 @@ English | [简体中文](README.md)
 
 An interactive PowerShell tool to install, switch, and uninstall **standalone Python** builds ([python-build-standalone](https://github.com/astral-sh/python-build-standalone)) on Windows — with full **multi-version coexistence** support. No installer, no admin rights required (unless you choose an All-Users location), no Python needed beforehand.
 
-The same repo also ships **PyStation**, a Python package management tool for Windows and Linux — see the [PyStation section](#pystation--python-package-manager-bundled) near the end.
+The same repo also ships **PyStation**, a Python package management tool for Windows and Linux, plus **PyManager** — the merged all-in-one edition (recommended, see the [PyManager section](#pymanager--merged-all-in-one-edition-recommended)).
+
+> **New users should go straight to PyManager** — one script covering both interpreter and package management.
 
 ```
   ======================================================
@@ -156,6 +158,48 @@ Nothing to do — PyVersions deletes the bad archive and falls back to the next-
 
 **Q: Does it touch existing official Python installations?**
 Uninstall/clean only targets the version you type in. Switching primary versions only reorders PATH and rewrites associations.
+
+## PyManager — Merged all-in-one edition (recommended)
+
+The fusion of PyVersions and PyStation: one script manages both **Python interpreters** (deploy / repair / uninstall / switch) and **third-party packages** (mirrors / online / offline / diagnostics), a single file per platform.
+
+| File | Platform | Version |
+|---|---|---|
+| `PyManager.ps1` | Windows PowerShell 5.1+ | v3.0.0 |
+| `PyManager.sh` | Linux (CentOS 7+ / Debian 10+ / Ubuntu 18.04+, pyenv-hosted) | v3.0.0 |
+
+Main menu (flattened — every function one keystroke away):
+
+```
+  PyManager  v3.0.0
+  Python 环境一体化管理工作站 (解释器 + 库)
+  ------------------------------------------------------
+  [1] 部署 Python              (offline + online, registry/PATH integrated)
+  [2] 清理 / 卸载指定版本      (registry / PATH / files)
+  [3] 查看已注册版本           (switch primary)
+  [4] 配置 pip 镜像源          (view / switch / restore / custom)
+  [5] 在线安装                 (requirements / single / PyTorch / pip upgrade)
+  [6] 离线部署                 (build bundles / repo / auto silent)
+  [7] 环境诊断                 (list / query / export / cache cleanup)
+  [0] 退出
+```
+
+What the merge adds:
+
+- **Seamless interpreter → packages** — jump straight into package management after deploying; interpreters are auto-discovered (Windows: PEP 514 registry; Linux: installed pyenv versions), no drag-and-drop needed
+- **One-shot offline machines** — deploy the interpreter offline + `auto` offline package install in a single run
+- **Deduplicated foundation** — the interactive / probing / proxy helpers shared by both tools now exist once
+- **Full argument compatibility** — `3.12` deploy / `*.tar.gz` local archive / `requirements.txt` install / `auto [python]` silent / `<python.exe path>` pick interpreter
+
+```powershell
+# Windows
+powershell.exe -ExecutionPolicy Bypass -File PyManager.ps1
+```
+
+```bash
+# Linux
+bash PyManager.sh
+```
 
 ## PyStation — Python package manager (bundled)
 
