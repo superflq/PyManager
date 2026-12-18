@@ -1,5 +1,5 @@
 ﻿# ==================================================================
-#  PyStation.ps1 v2.0.5 - Python 库在线/离线一体化管理工具
+#  PyStation.ps1 v2.0.6 - Python 库在线/离线一体化管理工具
 #  全功能转写自 PyStation.bat v1.6.0 (cmd -> PowerShell), 中文界面
 #  功能等价项:
 #    - pip.ini 镜像源管理（查看/切换/恢复/自定义）
@@ -19,7 +19,7 @@ param(
 )
 
 $script:ErrorActionPreference = 'Stop'
-try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.5 - Python 库在线/离线一体化管理工具' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.6 - Python 库在线/离线一体化管理工具' } catch { }
 
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
@@ -880,6 +880,9 @@ function Show-SourceMenu {
     if (-not $hasCfg) {
         Write-Host '   当前为 PyPI 官方默认源 - 无本地 pip.ini 配置文件'
     }
+    $curSrc = Get-CurrentPipSource
+    if ($curSrc) { Write-Host "   当前生效源: $curSrc" -ForegroundColor Cyan }
+    else { Write-Host '   当前生效源: PyPI 官方源 https://pypi.org/simple' -ForegroundColor Cyan }
     Write-Host '----------------------------------------------------------'
     Write-Host ' [公共镜像源] - 选择后写入 pip.ini 作为全局默认'
     for ($i = 0; $i -lt 5; $i++) {
@@ -1078,7 +1081,7 @@ function Show-OnlineMenu {
 function Show-MainMenu {
     Invoke-ClearScreen
     Write-Host '=========================================================='
-    Write-Host '        PyStation v2.0.5 - Python 库一体化管理工作站'
+    Write-Host '        PyStation v2.0.6 - Python 库一体化管理工作站'
     Write-Host '=========================================================='
     Write-Host ' [环境信息]'
     Write-Host "  Python  : $script:PyDesc"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  PyStation.sh v1.3.1 - Python 库在线/离线一体化管理工具 (Linux 版)
+#  PyStation.sh v1.3.2 - Python 库在线/离线一体化管理工具 (Linux 版)
 #  平台: Debian 12 + pyenv (兼容其他系统 Python 管理)
 #  移植自: PyStation.bat v1.2.0 (Windows)
 #  功能: 配置源管理 | 在线安装(依赖/单库/PyTorch/升级pip/临时源)
@@ -13,7 +13,7 @@
 #        若从 Windows 拷贝, 先执行: sed -i 's/\r$//' PyStation.sh
 # ============================================================
 
-VERSION="1.3.0"
+VERSION="1.3.2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -790,6 +790,13 @@ menu_source() {
         done < <("$PY" -m pip config list 2>/dev/null)
         if [ "$has_cfg" -eq 0 ]; then
             echo "   当前为 PyPI 官方默认源 - 无本地 pip.conf 配置文件"
+        fi
+        local cur_u
+        cur_u="$(get_current_url)"
+        if [ -n "$cur_u" ]; then
+            echo "   当前生效源: $cur_u"
+        else
+            echo "   当前生效源: PyPI 官方源 https://pypi.org/simple"
         fi
         echo "----------------------------------------------------------"
         echo " [公共镜像源] - 选择后写入 pip.conf 作为全局默认"

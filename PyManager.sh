@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 脚本名称: PyManager.sh
-# 版本:     v3.1.0
+# 版本:     v3.2.0
 # 由 ... 融合: PyVersions_pyenv.sh v1.9.2 (解释器管理) + PyStation.sh v1.3.1 (库管理)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
 # 功能描述: Python 环境一体化管理工作站 ——
@@ -1434,6 +1434,13 @@ menu_source() {
         if [ "$has_cfg" -eq 0 ]; then
             echo "   当前为 PyPI 官方默认源 - 无本地 pip.conf 配置文件"
         fi
+        local cur_u
+        cur_u="$(get_current_url)"
+        if [ -n "$cur_u" ]; then
+            echo "   当前生效源: $cur_u"
+        else
+            echo "   当前生效源: PyPI 官方源 https://pypi.org/simple"
+        fi
         echo "----------------------------------------------------------"
         echo " [公共镜像源] - 选择后写入 pip.conf 作为全局默认"
         for i in 1 2 3 4 5; do
@@ -1972,14 +1979,16 @@ main_menu() {
         echo "  缓存目录: ${PIP_CACHE_DIR:-\$HOME/.cache/pip}"
         echo "  pyenv 根: $PYENV_ROOT | 包缓存: $CACHE_DIR"
         echo "----------------------------------------------------------"
-        echo " [功能菜单]"
-        echo "   1. 部署 Python   : 本地缓存 + 在线下载 (SHA256 校验 + 健康自检)"
-        echo "   2. 卸载指定版本  : pyenv uninstall"
-        echo "   3. 查看已安装版本: pyenv versions"
-        echo "   4. 配置 pip 源   : 查看 / 切换 / 恢复 / 自定义"
-        echo "   5. 在线安装      : 依赖 / 单库 / PyTorch / 升级 pip"
-        echo "   6. 离线部署      : 制作离线包 / 仓库管理 / auto 静默"
-        echo "   7. 环境诊断      : 信息 / 库清单 / 导出 requirements / 清缓存"
+        echo " ── 解释器管理 ──────────────────────────────────────"
+        echo "   1. 部署 Python     离线包 / 在线下载, SHA256 校验+健康自检"
+        echo "   2. 清理 / 卸载     卸载指定 pyenv 版本"
+        echo "   3. 已注册版本      查看已安装版本"
+        echo " ── 库管理 ──────────────────────────────────────────"
+        echo "   4. 配置镜像源      查看 / 切换 / 恢复 / 自定义"
+        echo "   5. 在线安装        依赖清单 / 单库 / PyTorch / pip 升级"
+        echo "   6. 离线部署        制作离线包 / 仓库管理 / auto 静默"
+        echo "   7. 环境诊断        库清单 / 查询 / 导出清单 / 清理缓存"
+        echo "----------------------------------------------------------"
         echo "   q. 退出程序"
         echo "=========================================================="
         ask "请输入选项编号并按回车: " CHOICE
@@ -2006,7 +2015,10 @@ if [ -n "$REQ_PRESET" ]; then
         REQ_TNAME="$(basename "$REQ_PRESET")"
         req_install
         TEMP_SRC_ARGS=(); TEMP_SRC_DESC=""
-        menu_online
+        # 安装完成后进入主菜单 (与 PyStation 行为一致), 仅 TTY 交互终端如此; 非交互保持退出
+        if [ -t 0 ]; then
+            main_menu
+        fi
         exit 0
     else
         echo "[错误] 清单文件不存在: $REQ_PRESET"

@@ -1,5 +1,5 @@
 ﻿# =========================================================
-#  PyManager  v3.1.0
+#  PyManager  v3.2.0
 #  Python 环境一体化管理工作站 (解释器管理 + 库管理)
 #  由 PyVersions.ps1 v1.10.0 与 PyStation.ps1 v2.0.5 融合而来
 #  下载源: astral-sh/python-build-standalone (持续更新)
@@ -111,7 +111,7 @@ $TarExe      = Join-Path $env:SystemRoot "System32\tar.exe"
 
 
 
-try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.1.0 - Python 环境一体化管理工作站' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.2.0 - Python 环境一体化管理工作站' } catch { }
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
 # ----------------------- 启动参数解析 (兼容 PyVersions 与 PyStation 两种语义) -----------------------
@@ -3218,6 +3218,9 @@ function Show-SourceMenu {
     if (-not $hasCfg) {
         Write-Host '   当前为 PyPI 官方默认源 - 无本地 pip.ini 配置文件'
     }
+    $curSrc = Get-CurrentPipSource
+    if ($curSrc) { Write-Host "   当前生效源: $curSrc" -ForegroundColor Cyan }
+    else { Write-Host '   当前生效源: PyPI 官方源 https://pypi.org/simple' -ForegroundColor Cyan }
     Write-Host '----------------------------------------------------------'
     Write-Host ' [公共镜像源] - 选择后写入 pip.ini 作为全局默认'
     for ($i = 0; $i -lt 5; $i++) {
@@ -3527,7 +3530,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "    PyManager  " -ForegroundColor Cyan -NoNewline
-    Write-Host "v3.1.0" -ForegroundColor Yellow
+    Write-Host "v3.2.0" -ForegroundColor Yellow
     Write-Host "    Python 环境一体化管理工作站 (解释器 + 库)" -ForegroundColor DarkGray
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "  当前权限: " -NoNewline
@@ -3549,13 +3552,16 @@ function Show-MainMenu {
     $regCount = @(Get-RegisteredPythons).Count
     Write-Host "  已注册版本: $regCount 个 | pip 缓存: $script:PipCacheDir"
     Write-Host "  ------------------------------------------------------"
-    Write-Host "  [1] 部署 Python              (离线包 + 在线下载, 注册表/PATH 自动集成)"
-    Write-Host "  [2] 清理 / 卸载指定版本      (注册表 / PATH / 文件)"
-    Write-Host "  [3] 查看已注册版本           (可切换主用版本)"
-    Write-Host "  [4] 配置 pip 镜像源          (查看 / 切换 / 恢复 / 自定义)"
-    Write-Host "  [5] 在线安装                 (依赖 / 单库 / PyTorch / 升级 pip)"
-    Write-Host "  [6] 离线部署                 (制作离线包 / 仓库管理 / auto 静默)"
-    Write-Host "  [7] 环境诊断                 (库清单 / 查询 / 导出 requirements / 清缓存)"
+    Write-Host "  ── 解释器管理 ──────────────────────────────────────" -ForegroundColor DarkCyan
+    Write-Host "  [1] 部署 Python      离线包 / 在线下载, 注册表与 PATH 自动集成"
+    Write-Host "  [2] 清理 / 卸载      指定版本的注册表 / PATH / 文件清理"
+    Write-Host "  [3] 已注册版本       查看本机版本, 可切换主用"
+    Write-Host "  ── 库管理 ──────────────────────────────────────────" -ForegroundColor DarkCyan
+    Write-Host "  [4] 配置镜像源       查看 / 切换 / 恢复 / 自定义"
+    Write-Host "  [5] 在线安装         依赖清单 / 单库 / PyTorch / pip 升级"
+    Write-Host "  [6] 离线部署         制作离线包 / 仓库管理 / auto 静默"
+    Write-Host "  [7] 环境诊断         库清单 / 查询 / 导出清单 / 清理缓存"
+    Write-Host "  ------------------------------------------------------"
     Write-Host "  [0] 退出"
     Write-Host ""
 }
@@ -3585,7 +3591,7 @@ if ($script:ReqTarget) {
     }
     $null = Set-StationReady
     Start-ReqInstall $true
-    exit $LASTEXITCODE
+    # 安装完成后进入主菜单 (与 PyStation 行为一致), 不再直接退出
 }
 
 if ($DeployVersion) {
