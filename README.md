@@ -141,8 +141,9 @@ powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1 3.12.16    # 直接�
 |---|---|---|
 | `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.7 |
 | `PyStation.sh` | Linux（Debian 12 + pyenv，兼容其他系统 Python） | v1.3.3 |
+| `PyStation.bat` | Windows CMD（双击运行 / 拖拽 / auto 静默） | v1.6.1 |
 
-功能与 PyManager 的 [4]-[7] 一致（镜像源 / 在线安装 / 离线部署 / 环境诊断），支持拖拽 `requirements*.txt` 与 `python.exe` 运行。
+功能与 PyManager 的 [4]-[7] 一致（镜像源 / 在线安装 / 离线部署 / 环境诊断），支持拖拽 `requirements*.txt` 与 `python.exe` 运行；`PyStation.bat` 为免装 PowerShell 场景的 CMD 版（GBK 编码），`PyStation.bat auto` 即远程静默离线部署。
 
 ---
 
