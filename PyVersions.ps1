@@ -10,9 +10,7 @@
 #        断网自动降级本地离线包), o [版本] 强制在线, 无离线包时直接在线;
 #        解压自检通过才安装 (缺陷构建自动回退次新构建),
 #        按版本自动命名安装目录 (如 D:\Python\python3.12, 支持多版本共存,
-#        目录已存在时可选择 覆盖安装 / 修复注册表与 PATH / 跳过部署 / 更换目录;
-#        修复选项 (v1.10.0 新增): 不动现有文件, 重装系统后免重新解压,
-#        直接恢复 PythonCore 注册表 / .py 文件关联 / PATH 环境变量),
+#        目录已存在时可选择 覆盖安装 / 跳过部署 / 更换目录),
 #        自动创建 Scripts\pip*.bat, 自动导入注册表与 PATH;
 #        安装目录上一级名为 Python 时, 部署完成自动以脚本内嵌的 Base64 图标数据
 #        生成 <上级>\Python.ico 与 desktop.ini (.ShellClassInfo 指向该图标,
@@ -86,7 +84,14 @@ $DefaultVersion   = "3.12"                                        # 直接回车
 $AllUsersRoot     = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles } # All Users 安装 (需管理员); ProgramW6432 避开 32 位进程的 WOW64 重定向
 $UserRoot         = Join-Path $env:LOCALAPPDATA "Programs\Python" # 当前用户安装 (无需管理员)
 # 下载加速线路 (按顺序尝试; 留空字符串表示 GitHub 直连。镜像失效会自动换下一线路)
-$DownloadMirrors  = @("", "https://ghfast.top/", "https://gh-proxy.com/")
+# 镜像列表在此集中调整: 直接增删 URL 即可, 无需改动下载函数
+$DownloadMirrors  = @(
+    "",                          # GitHub 原始直链 (第一线路, 代理生效时 = 代理 + 直链)
+    "https://gh-proxy.com/",     # 镜像 1
+    "https://ghproxy.net/",      # 镜像 2
+    "https://gh.llkk.cc/",       # 镜像 3
+    "https://ghfast.top/"        # 镜像 4
+)
 # 局域网代理加速 (优先于系统代理; 逐个 TCP 探测, 200ms 内连通即启用)
 $GlobalProxyUrls     = @(
     "http://localhost:56666",
@@ -844,7 +849,7 @@ function Invoke-RegisterImport([string]$destDir, [string]$pyFullVer, [string]$py
 
 # ============== 部署共用: 安装目录交互 + 部署管线 (本地 / 在线统一使用) ===============
 
-# 询问安装目录 (默认 D:\Python\python<tag>; 已存在时 O/R/K/N 交互)。
+# 询问安装目录 (默认 D:\Python\python<tag>; 已存在时 O/K/N 交互)。
 # 返回 @{ Dir = 安装目录; Skip = 是否保留现有跳过部署 }; 输入流结束 (EOF) 返回 $null
 function Get-InstallDestDir([string]$pyTagInput) {
     $tagCompact  = $pyTagInput -replace '\.', ''     # 3.12 -> 312
@@ -1145,6 +1150,7 @@ function Invoke-DeployPipeline([string]$archiveFilePath, [string]$destDir) {
     Write-Banner "7. 注册表信息与 PATH 环境变量"
 
     $doRegister = Invoke-RegisterImport $destDir $pyFullVer $pyTag
+    Write-Host ""
     Write-Host ""
 
     # ---------- 完成 ----------
@@ -2347,7 +2353,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "    PyVersions  " -ForegroundColor Cyan -NoNewline
-    Write-Host "v1.10.0" -ForegroundColor Yellow
+    Write-Host "v1.8.7" -ForegroundColor Yellow
     Write-Host "    Python 独立版 (install_only) 管理工具" -ForegroundColor DarkGray
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "  当前权限: " -NoNewline

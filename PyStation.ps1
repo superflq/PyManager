@@ -1,5 +1,5 @@
 ﻿# ==================================================================
-#  PyStation.ps1 v2.0.1 - Python 库在线/离线一体化管理工具
+#  PyStation.ps1 v2.0.5 - Python 库在线/离线一体化管理工具
 #  全功能转写自 PyStation.bat v1.6.0 (cmd -> PowerShell), 中文界面
 #  功能等价项:
 #    - pip.ini 镜像源管理（查看/切换/恢复/自定义）
@@ -19,7 +19,7 @@ param(
 )
 
 $script:ErrorActionPreference = 'Stop'
-try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.1 - Python 库在线/离线一体化管理工具' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.5 - Python 库在线/离线一体化管理工具' } catch { }
 
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
@@ -38,9 +38,11 @@ if ($arg1 -ieq 'auto') {
 } elseif ($arg1 -ne '') {
     if ($arg1 -match '\.txt$') {
         # 拖入 requirements 清单: 直接进入 [在线安装-依赖安装]
-        if (Test-Path $arg1) {
-            $script:ReqTarget = (Resolve-Path $arg1).Path
-            $script:ReqTName  = Split-Path $arg1 -Leaf
+        # 拖拽传参可能是 8.3 短文件名 (如 REQUIR~1.TXT), 用 Get-Item 展开为完整长文件名
+        if (Test-Path -LiteralPath $arg1) {
+            $longPath = (Get-Item -LiteralPath $arg1).FullName
+            $script:ReqTarget = $longPath
+            $script:ReqTName  = Split-Path $longPath -Leaf
         } else {
             Write-Host "[ERROR] 拖入的清单文件不存在: $arg1" -ForegroundColor Red
             Read-Host '按回车键退出' | Out-Null
@@ -48,7 +50,8 @@ if ($arg1 -ieq 'auto') {
         }
         $script:Py = 'python'
     } else {
-        $script:Py = $arg1
+        # 拖入 python.exe: 同样把短路径展开为完整长路径
+        if (Test-Path -LiteralPath $arg1) { $script:Py = (Get-Item -LiteralPath $arg1).FullName } else { $script:Py = $arg1 }
     }
 }
 
@@ -156,6 +159,15 @@ function Get-UrlHost([string]$url) {
     try { return ([Uri]$url).Host } catch { return '' }
 }
 
+# pip --trusted-host 取值: 非默认端口时带上端口 (与 bat 版一致, 如 192.168.1.10:1616)
+function Get-TrustedHost([string]$url) {
+    $h = Get-UrlHost $url
+    if (-not $h) { return '' }
+    $p = Get-UrlPort $url
+    if ($p -gt 0 -and $p -ne 80 -and $p -ne 443) { return "$h`:$p" }
+    return $h
+}
+
 function Get-UrlPort([string]$url) {
     try {
         $u = [Uri]$url
@@ -167,7 +179,7 @@ function Get-UrlPort([string]$url) {
 # 构建临时源附加参数 (不写入 pip.ini)
 function Build-SourceArgs([string]$srcUrl, [string]$desc) {
     $a = @('--index-url', $srcUrl, '--timeout', '60')
-    if ($srcUrl -match '^http://') { $a += @('--trusted-host', (Get-UrlHost $srcUrl)) }
+    if ($srcUrl -match '^http://') { $a += @('--trusted-host', (Get-TrustedHost $srcUrl)) }
     return @{ Args = $a; Desc = $desc }
 }
 
@@ -243,9 +255,13 @@ function Get-MinorTag([string]$fullVer) {
 }
 
 # 运行 `pip install -r` 并返回退出码
+# 注意: 必须捕获输出后经 Write-Host 回显 —— 若直接让 pip 输出走函数返回流,
+#       调用方的 "$code = ..." 赋值会把 pip 的全部 stdout 吞进变量 (控制台看不到
+#       "Looking in indexes"/"Requirement already satisfied" 等信息), 退出码也被污染
 function Invoke-PipInstallReq([string[]]$offArgs, [string]$reqPath) {
     Write-Host ''
-    & $script:Py -m pip install @offArgs -r $reqPath
+    $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+    $out | ForEach-Object { Write-Host $_ }
     return $LASTEXITCODE
 }
 
@@ -296,7 +312,9 @@ function Choose-Source {
     Write-Host ''
     Write-Host '----------------------------------------------------------'
     Write-Host '  请选择【本次操作】使用的源:'
-    Write-Host '    0. 使用当前配置源 (pip.ini 全局配置, 不附加参数)'
+    $curSrc = Get-CurrentPipSource
+    if ($curSrc) { Write-Host "    0. 使用当前配置源：$curSrc" }
+    else { Write-Host '    0. 使用当前配置源：PyPI 官方默认源 (未配置 pip.ini)' }
     Write-Host '  [公共镜像源]'
     for ($i = 0; $i -lt 5; $i++) {
         Write-Host ("    {0}. {1} : {2}  (临时)" -f ($i + 1), $script:Mirrors[$i].Name, $script:Mirrors[$i].Url)
@@ -392,7 +410,7 @@ function Set-TempSourceInteractive {
         if (-not $url) { Write-Host '[错误] 无效的选项！' -ForegroundColor Red; continue }
         Test-SourceReachability $url
         $argsBuilt = @('--index-url', $url)
-        if ($url -match '^http://') { $argsBuilt += @('--trusted-host', (Get-UrlHost $url)) }
+        if ($url -match '^http://') { $argsBuilt += @('--trusted-host', (Get-TrustedHost $url)) }
         $script:TempSrcArgs = $argsBuilt
         $script:TempSrcDesc = $desc
         Write-Host ''
@@ -410,7 +428,7 @@ function Start-ReqInstall([bool]$fromDrag = $false) {
     Write-Host '=========================================================='
 
     if ($script:ReqTarget -and $fromDrag) {
-        Write-Host " [已选择] $($script:ReqTName) (外部传入)"
+        Write-Host " [已选择] $($script:ReqTarget) (外部传入)"
     } else {
         $pick = Select-RequirementsFile
         if ($null -eq $pick) { Wait-Pause; Show-OnlineMenu; return }
@@ -1060,7 +1078,7 @@ function Show-OnlineMenu {
 function Show-MainMenu {
     Invoke-ClearScreen
     Write-Host '=========================================================='
-    Write-Host '        PyStation v2.0.1 - Python 库一体化管理工作站'
+    Write-Host '        PyStation v2.0.5 - Python 库一体化管理工作站'
     Write-Host '=========================================================='
     Write-Host ' [环境信息]'
     Write-Host "  Python  : $script:PyDesc"

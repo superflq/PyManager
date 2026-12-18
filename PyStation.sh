@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  PyStation.sh v1.3.0 - Python 库在线/离线一体化管理工具 (Linux 版)
+#  PyStation.sh v1.3.1 - Python 库在线/离线一体化管理工具 (Linux 版)
 #  平台: Debian 12 + pyenv (兼容其他系统 Python 管理)
 #  移植自: PyStation.bat v1.2.0 (Windows)
 #  功能: 配置源管理 | 在线安装(依赖/单库/PyTorch/升级pip/临时源)

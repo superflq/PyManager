@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 脚本名称: PyManager.sh
-# 版本:     v3.0.1
-# 由 ... 融合: PyVersions_pyenv.sh v1.9.0 (解释器管理) + PyStation.sh v1.3.0 (库管理)
+# 版本:     v3.1.0
+# 由 ... 融合: PyVersions_pyenv.sh v1.9.2 (解释器管理) + PyStation.sh v1.3.1 (库管理)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
 # 功能描述: Python 环境一体化管理工作站 ——
 #           [1-3] 解释器管理: python-build-standalone 预编译包免编译部署 (SHA256
@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-VERSION="3.0.1"
+VERSION="3.1.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -67,8 +67,15 @@ fi
 
 
 DEFAULT_VERSION="3.12"
-# 下载加速线路 (按顺序尝试; 留空字符串表示 GitHub 直连)
-DOWNLOAD_MIRRORS=("" "https://ghfast.top/" "https://gh-proxy.com/")
+# 下载加速线路 (按顺序尝试; 留空字符串表示 GitHub 直连。镜像失效会自动换下一线路)
+# 镜像列表在此集中调整: 直接增删 URL 即可, 无需改动下载函数
+DOWNLOAD_MIRRORS=(
+    ""                           # GitHub 原始直链 (第一线路, 代理生效时 = 代理 + 直链)
+    "https://gh-proxy.com/"      # 镜像 1
+    "https://ghproxy.net/"       # 镜像 2
+    "https://gh.llkk.cc/"        # 镜像 3
+    "https://ghfast.top/"        # 镜像 4
+)
 # 局域网代理加速 (优先于系统代理; 逐个 TCP 探测, 0.2 秒内连通即启用)
 LAN_PROXY_URLS=("http://localhost:56666" "http://192.168.1.10:56666" "http://192.168.1.88:56666" "http://10.175.167.167:56666")
 # 探测超时(秒): 与 PyManager.ps1 的 200ms 对齐; 注意单位是秒, 勿误填 200 (那是 200 秒)
@@ -111,7 +118,7 @@ if ! mkdir -p "$SUMS_DIR" 2>/dev/null; then
     SUMS_DIR="$TMP_WORK_DIR"
 fi
 # 迁移清扫: v1.8.1 及之前清单缓存在 pyenv cache 目录, 统一移至 SUMS_DIR
-rm -f "$CACHE_DIR"/SHA256SUMS-* 2>/dev/null || true
+
 
 # ---------- 下载代理解析 (优先于系统代理, 与 PyManager.ps1 行为对齐) ----------
 # 结果按次传给 curl (-x) / git (-c http.proxy), 不改写 http_proxy/https_proxy 环境变量,
@@ -776,6 +783,7 @@ deploy_interactive() {
     echo "无效输入: [$pick] (应为编号 / 版本号 / o [版本])"
 }
 
+
 # ============================================================
 #  工具函数
 # ============================================================
@@ -838,7 +846,7 @@ cur_src_desc() {
 get_py_desc() {
     "$PY" -c 'import sys, platform; print(platform.python_version() + "  -  " + sys.executable)' 2>/dev/null
 }
-
+PY_DESC="$(get_py_desc)"
 
 # pyenv 当前版本描述
 pyenv_desc() {
@@ -1853,6 +1861,10 @@ menu_pyenv() {
         esac
     done
 }
+
+# ============================================================
+#  入口
+# ============================================================
 
 
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 # 脚本名称: PyVersions_pyenv.sh
-# 版本:     v1.9.0 (定稿) (与 PyVersions.ps1 同步演进)
+# 版本:     v1.9.2 (定稿) (与 PyVersions.ps1 同步演进)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64 / i686)
 # 功能描述: 免编译一键安装指定版本 Python —— 使用 python-build-standalone
 #           官方预编译包(含 SHA256 完整性校验与标准库/pip 健康自检), 由 pyenv 统一管理,
@@ -27,8 +27,15 @@
 set -euo pipefail
 
 DEFAULT_VERSION="3.12"
-# 下载加速线路 (按顺序尝试; 留空字符串表示 GitHub 直连)
-DOWNLOAD_MIRRORS=("" "https://ghfast.top/" "https://gh-proxy.com/")
+# 下载加速线路 (按顺序尝试; 留空字符串表示 GitHub 直连。镜像失效会自动换下一线路)
+# 镜像列表在此集中调整: 直接增删 URL 即可, 无需改动下载函数
+DOWNLOAD_MIRRORS=(
+    ""                           # GitHub 原始直链 (第一线路, 代理生效时 = 代理 + 直链)
+    "https://gh-proxy.com/"      # 镜像 1
+    "https://ghproxy.net/"       # 镜像 2
+    "https://gh.llkk.cc/"        # 镜像 3
+    "https://ghfast.top/"        # 镜像 4
+)
 # 局域网代理加速 (优先于系统代理; 逐个 TCP 探测, 0.2 秒内连通即启用)
 LAN_PROXY_URLS=("http://localhost:56666" "http://192.168.1.10:56666" "http://192.168.1.88:56666" "http://10.175.167.167:56666")
 # 探测超时(秒): 与 PyVersions.ps1 的 200ms 对齐; 注意单位是秒, 勿误填 200 (那是 200 秒)

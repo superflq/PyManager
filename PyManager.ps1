@@ -1,7 +1,7 @@
 ﻿# =========================================================
-#  PyManager  v3.0.1
+#  PyManager  v3.1.0
 #  Python 环境一体化管理工作站 (解释器管理 + 库管理)
-#  由 PyVersions.ps1 v1.10.0 与 PyStation.ps1 v2.0.1 融合而来
+#  由 PyVersions.ps1 v1.10.0 与 PyStation.ps1 v2.0.5 融合而来
 #  下载源: astral-sh/python-build-standalone (持续更新)
 #
 #  主菜单 (扁平化, 直接呈现二级功能):
@@ -86,7 +86,14 @@ $DefaultVersion   = "3.12"                                        # 直接回车
 $AllUsersRoot     = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles } # All Users 安装 (需管理员); ProgramW6432 避开 32 位进程的 WOW64 重定向
 $UserRoot         = Join-Path $env:LOCALAPPDATA "Programs\Python" # 当前用户安装 (无需管理员)
 # 下载加速线路 (按顺序尝试; 留空字符串表示 GitHub 直连。镜像失效会自动换下一线路)
-$DownloadMirrors  = @("", "https://ghfast.top/", "https://gh-proxy.com/")
+# 镜像列表在此集中调整: 直接增删 URL 即可, 无需改动下载函数
+$DownloadMirrors  = @(
+    "",                          # GitHub 原始直链 (第一线路, 代理生效时 = 代理 + 直链)
+    "https://gh-proxy.com/",     # 镜像 1
+    "https://ghproxy.net/",      # 镜像 2
+    "https://gh.llkk.cc/",       # 镜像 3
+    "https://ghfast.top/"        # 镜像 4
+)
 # 局域网代理加速 (优先于系统代理; 逐个 TCP 探测, 200ms 内连通即启用)
 $GlobalProxyUrls     = @(
     "http://localhost:56666",
@@ -102,7 +109,9 @@ $SevenZipExe = "C:\Program Files\7-Zip\7z.exe"
 $TarExe      = Join-Path $env:SystemRoot "System32\tar.exe"
 
 
-try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.0.1 - Python 环境一体化管理工作站' } catch { }
+
+
+try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.1.0 - Python 环境一体化管理工作站' } catch { }
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
 # ----------------------- 启动参数解析 (兼容 PyVersions 与 PyStation 两种语义) -----------------------
@@ -910,7 +919,7 @@ function Invoke-RegisterImport([string]$destDir, [string]$pyFullVer, [string]$py
 
 # ============== 部署共用: 安装目录交互 + 部署管线 (本地 / 在线统一使用) ===============
 
-# 询问安装目录 (默认 D:\Python\python<tag>; 已存在时 O/R/K/N 交互)。
+# 询问安装目录 (默认 D:\Python\python<tag>; 已存在时 O/K/N 交互)。
 # 返回 @{ Dir = 安装目录; Skip = 是否保留现有跳过部署 }; 输入流结束 (EOF) 返回 $null
 function Get-InstallDestDir([string]$pyTagInput) {
     $tagCompact  = $pyTagInput -replace '\.', ''     # 3.12 -> 312
@@ -1211,6 +1220,7 @@ function Invoke-DeployPipeline([string]$archiveFilePath, [string]$destDir) {
     Write-Banner "7. 注册表信息与 PATH 环境变量"
 
     $doRegister = Invoke-RegisterImport $destDir $pyFullVer $pyTag
+    Write-Host ""
     Write-Host ""
 
     # ---------- 完成 ----------
@@ -2406,6 +2416,34 @@ AAAAAKlxOAmweTdYr3k3oKx3NrqpdTe4qHQ2maN0Nka/fz8EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 '@
 
 
+# ======================= 基础工具函数 =======================
+
+# 计算字符串的控制台显示宽度 (CJK 等全角字符按 2 列计, 用于菜单对齐)
+function Get-DisplayWidth([string]$s) {
+    $w = 0
+    foreach ($ch in $s.ToCharArray()) { if ([int]$ch -ge 0x2E80) { $w += 2 } else { $w += 1 } }
+    return $w
+}
+
+# 读取一行用户输入并去除首尾空白; 输入流结束 (EOF) 时返回 $null
+function Read-Input([string]$prompt) {
+    try { $v = Read-Host $prompt } catch { return $null }
+    if ($null -eq $v) { return $null }
+    return $v.Trim()
+}
+
+# 循环读取 Y/N 确认; 输入流结束 (EOF) 时返回 "N" 以防误操作
+function Read-YesNo([string]$prompt, [string]$default = 'Y') {
+    while ($true) {
+        $v = Read-Input "$prompt (Y/N, 直接回车=$default)"
+        if ($null -eq $v) { return 'N' }
+        if ([string]::IsNullOrWhiteSpace($v)) { $v = $default }
+        $c = $v.Substring(0, 1).ToUpper()
+        if ($c -eq 'Y' -or $c -eq 'N') { return $c }
+        Write-Host '请输入 Y 或 N。' -ForegroundColor Red
+    }
+}
+
 # 暂停 (auto 静默模式下不暂停)
 function Wait-Pause {
     if ($script:AutoMode) { return }
@@ -2459,6 +2497,15 @@ function Get-UrlHost([string]$url) {
     try { return ([Uri]$url).Host } catch { return '' }
 }
 
+# pip --trusted-host 取值: 非默认端口时带上端口 (与 bat 版一致, 如 192.168.1.10:1616)
+function Get-TrustedHost([string]$url) {
+    $h = Get-UrlHost $url
+    if (-not $h) { return '' }
+    $p = Get-UrlPort $url
+    if ($p -gt 0 -and $p -ne 80 -and $p -ne 443) { return "$h`:$p" }
+    return $h
+}
+
 function Get-UrlPort([string]$url) {
     try {
         $u = [Uri]$url
@@ -2470,7 +2517,7 @@ function Get-UrlPort([string]$url) {
 # 构建临时源附加参数 (不写入 pip.ini)
 function Build-SourceArgs([string]$srcUrl, [string]$desc) {
     $a = @('--index-url', $srcUrl, '--timeout', '60')
-    if ($srcUrl -match '^http://') { $a += @('--trusted-host', (Get-UrlHost $srcUrl)) }
+    if ($srcUrl -match '^http://') { $a += @('--trusted-host', (Get-TrustedHost $srcUrl)) }
     return @{ Args = $a; Desc = $desc }
 }
 
@@ -2546,9 +2593,13 @@ function Get-MinorTag([string]$fullVer) {
 }
 
 # 运行 `pip install -r` 并返回退出码
+# 注意: 必须捕获输出后经 Write-Host 回显 —— 若直接让 pip 输出走函数返回流,
+#       调用方的 "$code = ..." 赋值会把 pip 的全部 stdout 吞进变量 (控制台看不到
+#       "Looking in indexes"/"Requirement already satisfied" 等信息), 退出码也被污染
 function Invoke-PipInstallReq([string[]]$offArgs, [string]$reqPath) {
     Write-Host ''
-    & $script:Py -m pip install @offArgs -r $reqPath
+    $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+    $out | ForEach-Object { Write-Host $_ }
     return $LASTEXITCODE
 }
 
@@ -2599,7 +2650,9 @@ function Choose-Source {
     Write-Host ''
     Write-Host '----------------------------------------------------------'
     Write-Host '  请选择【本次操作】使用的源:'
-    Write-Host '    0. 使用当前配置源 (pip.ini 全局配置, 不附加参数)'
+    $curSrc = Get-CurrentPipSource
+    if ($curSrc) { Write-Host "    0. 使用当前配置源：$curSrc" }
+    else { Write-Host '    0. 使用当前配置源：PyPI 官方默认源 (未配置 pip.ini)' }
     Write-Host '  [公共镜像源]'
     for ($i = 0; $i -lt 5; $i++) {
         Write-Host ("    {0}. {1} : {2}  (临时)" -f ($i + 1), $script:Mirrors[$i].Name, $script:Mirrors[$i].Url)
@@ -2695,7 +2748,7 @@ function Set-TempSourceInteractive {
         if (-not $url) { Write-Host '[错误] 无效的选项！' -ForegroundColor Red; continue }
         Test-SourceReachability $url
         $argsBuilt = @('--index-url', $url)
-        if ($url -match '^http://') { $argsBuilt += @('--trusted-host', (Get-UrlHost $url)) }
+        if ($url -match '^http://') { $argsBuilt += @('--trusted-host', (Get-TrustedHost $url)) }
         $script:TempSrcArgs = $argsBuilt
         $script:TempSrcDesc = $desc
         Write-Host ''
@@ -2713,7 +2766,7 @@ function Start-ReqInstall([bool]$fromDrag = $false) {
     Write-Host '=========================================================='
 
     if ($script:ReqTarget -and $fromDrag) {
-        Write-Host " [已选择] $($script:ReqTName) (外部传入)"
+        Write-Host " [已选择] $($script:ReqTarget) (外部传入)"
     } else {
         $pick = Select-RequirementsFile
         if ($null -eq $pick) { Wait-Pause; Show-OnlineMenu; return }
@@ -3361,6 +3414,7 @@ function Show-OnlineMenu {
 
 
 
+
 # ======================= PyManager: 库管理环境引导 (融合自 PyStation) =======================
 
 $script:StationReady     = $false
@@ -3473,7 +3527,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "    PyManager  " -ForegroundColor Cyan -NoNewline
-    Write-Host "v3.0.1" -ForegroundColor Yellow
+    Write-Host "v3.1.0" -ForegroundColor Yellow
     Write-Host "    Python 环境一体化管理工作站 (解释器 + 库)" -ForegroundColor DarkGray
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "  当前权限: " -NoNewline
