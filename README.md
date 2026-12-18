@@ -1,238 +1,150 @@
-# PyVersions
+# PyManager
 
 [English](README_en.md) | 简体中文
 
-一个交互式 PowerShell 工具，用于在 Windows 上安装、切换、卸载 **Python 独立版**（[python-build-standalone](https://github.com/astral-sh/python-build-standalone)），原生支持**多版本共存**。无需安装器、无需预先安装 Python，除 All Users 目录外无需管理员权限。
-
-同仓库还提供 Python 库管理工具 **PyStation**（Windows / Linux 双版本），以及两者的融合版 **PyManager**（推荐，见下文 [PyManager 章节](#pymanager--一体化融合版推荐)）。
-
-> **新用户建议直接使用 PyManager** —— 一个脚本覆盖解释器管理 + 库管理全部能力。
+**PyManager** —— Python 环境一体化管理工作站。一个脚本同时管好 **Python 解释器**（部署 / 修复注册表 / 卸载 / 切换主用）与**第三方库**（镜像源 / 在线安装 / 离线部署 / 环境诊断），每平台一个文件：Windows 用 `PyManager.ps1`，Linux 用 `PyManager.sh`。
 
 ```
   ======================================================
-    PyVersions  v1.10.0
-    Python 独立版 (install_only) 管理工具
+    PyManager  v3.2.0
+    Python 环境一体化管理工作站 (解释器 + 库)
   ======================================================
   当前权限: 管理员 (写入系统级注册表 / 系统 PATH)
-
-  [1] 部署 Python                  (本地离线包 + 在线下载, 自动选择)
-  [2] 清理 / 卸载指定版本          (注册表 / PATH / 文件)
-  [3] 查看本机已注册的 Python 版本  (可切换主用版本)
+  Python  : 3.12.16  -  C:\...\Python312\python.exe
+  已注册版本: 1 个 | pip 缓存: C:\...\pip\Cache
+  ------------------------------------------------------
+  ── 解释器管理 ──────────────────────────────
+  [1] 部署 Python      离线包 / 在线下载, 注册表与 PATH 自动集成
+  [2] 清理 / 卸载      指定版本的注册表 / PATH / 文件清理
+  [3] 已注册版本       查看本机版本, 可切换主用
+  ── 库管理 ──────────────────────────────────
+  [4] 配置镜像源       查看 / 切换 / 恢复 / 自定义
+  [5] 在线安装         依赖清单 / 单库 / PyTorch / pip 升级
+  [6] 离线部署         制作离线包 / 仓库管理 / auto 静默
+  [7] 环境诊断         库清单 / 查询 / 导出清单 / 清理缓存
+  ------------------------------------------------------
   [0] 退出
 ```
 
-## 功能特性
+同仓库附赠两个**独立轻量版**，可单独使用：[PyVersions](#pyversions--python-独立版管理工具附赠)（只管解释器）与 [PyStation](#pystation--python-库管理工具附赠)（只管库）。
 
-- **统一部署（离线包 + 在线下载融合）** — 进入部署自动罗列脚本目录内的离线压缩包，按输入自动选择来源：编号（如 `1`）强制用对应离线包；完整版本（如 `3.12.16`）本地优先、没有转在线；大版本（如 `3.12`）在线优先取最新构建（本地已有相同压缩包时零下载）、断网自动降级本地；`o [版本]` 强制在线；脚本目录无离线包时直接进入在线模式。
-- **启动参数直接部署** — `PyVersions.ps1 3.12` / `PyVersions.ps1 3.12.16` 免交互直接部署（语义与交互输入一致），`-h` 显示帮助；退出码 `0` 成功 / `1` 失败，便于脚本化调用。无参数则进入交互主菜单。
-- **零 API 版本发现** — 通过 `releases/latest` HTTP 302 重定向 + `releases.atom` 动态获取上游最新构建标签（不受 GitHub API 限流影响），GitHub API 作为旧大版本盲区的回退通道；再按 Tag 拉取 `SHA256SUMS` 清单（几十 KB）匹配出精确候选。
-- **SHA256 完整性校验** — 下载的压缩包逐一对照上游 `SHA256SUMS` 清单校验，坏包自动删除并回退次新候选；校验清单按 Release 标签缓存在系统临时目录（Windows `%TEMP%\PyVersions_sums`，Linux `/tmp/pyversions_sums-<uid>`，`SHA256SUMS-<tag>`），命中免重复下载。
-- **缓存治理** — 部署成功后自动清理同精确版本的旧日期缓存包（仅保留本次使用的最新包）；部署过程中的临时解压目录（`.py_deploy_*`）在每次部署开始时自动清扫，异常中断的残留不会累积。
-- **局域网代理加速** — 下载前优先 TCP 探测局域网代理列表（默认 200ms 超时），连通即启用；未命中再回退系统代理 / 直连，与 Linux 版 `PyVersions_pyenv.sh` 行为一致。
-- **下载稳健** — GitHub 直连失败自动切换镜像（`ghfast.top`、`gh-proxy.com`）；在线下载的压缩包保留在脚本目录，下次自动成为离线候选（缓存闭环）。
-- **自检 + 自动回退** — 每个构建先解压到临时目录做健康检查（`import glob, pathlib, pip`），通过后才替换正式目录；缺陷构建自动回退次新候选。整体替换安装目录，绝不新旧 stdlib 混杂。
-- **幂等部署** — 目标目录已存在时默认**保留现有安装**（回车即跳过），确认后才覆盖、修复或更换目录，避免误清第三方包。
-- **注册表与 PATH 一键修复（v1.10.0 新增，仅 Windows）** — 重装系统后安装目录（如 `D:\Python\python3.12`）文件仍在时，部署流程选 `[R]` 即可**不动现有文件**，直接恢复 PythonCore 注册表、`.py`/`.pyc`/`.pyw` 文件关联与 PATH 环境变量，免重新解压安装。
-- **环境全自动集成** — PEP 514 注册表（`HKLM`/`HKCU` 按权限自动降级）、`.py`/`.pyc`/`.pyw` 文件关联、PATH 去重置前、`WM_SETTINGCHANGE` 广播（新开终端即刻可用）。
-- **多版本共存** — 每个版本独立目录（如 `D:\Python\python3.12`、`python3.13`）；各 `Scripts` 下生成版本锁定的 `pip3.12.bat` / `pip3.13.bat`，不受 PATH 顺序影响。
-- **安全卸载** — 按版本删除注册表键 / 文件关联 / PATH 条目，可选连同安装目录（需完整输入版本号二次确认）；孤儿 PATH 条目（无注册表引用）也能识别清理。
-- **多版本关联安全** — 卸载当前持有 `.py` 关联的版本时，关联自动**重定向到剩余最新版本**而非删除；仍被其他版本引用的安装目录绝不删除。
-- **切换主用版本** — 罗列已注册版本，一键把某版本设为主用：PATH 条目置前 + `.py` 关联指向它。
+## 核心特性
+
+- **解释器 → 库 无缝衔接** — 部署完成即可进入库管理；库管理自动发现解释器（Windows 读 PEP 514 注册表并罗列已注册版本，Linux 走 pyenv 已装版本），无需手动指定路径。
+- **统一部署（离线包 + 在线下载融合）** — 自动罗列脚本目录内的 `*-install_only.tar.gz` 离线包；输入编号强制本地，精确版本本地优先，大版本在线优先（命中缓存零下载、断网自动降级本地）。
+- **SHA256 校验 + 健康自检 + 自动回退** — 每个构建先对照上游 `SHA256SUMS` 清单校验，再解压到临时目录做 `import` 自检，通过后才整体替换；缺陷构建自动回退次新候选。
+- **注册表与 PATH 一键修复（仅 Windows）** — 重装系统后安装目录还在时，选 `[R]` **不动任何文件**，直接恢复 PythonCore 注册表（PEP 514）、`.py/.pyc/.pyw` 文件关联与 PATH 环境变量，免重新解压。
+- **环境全自动集成** — PEP 514 注册表按权限自动降级（HKLM/HKCU）、文件关联、PATH 去重置前、`WM_SETTINGCHANGE` 广播，新开终端即刻可用。
+- **多版本共存与安全卸载** — 每版本独立目录，`pip3.X.bat` 版本锁定；卸载自动清理注册表/关联/PATH，关联自动重定向到剩余最新版本。
+- **镜像源全管理** — 清华 / 阿里 / 腾讯 / 华为 / 中科大 / 内网 devpi 节点 / PyPI 官方 / 自定义，一键写入 pip.ini(pip.conf)，菜单实时显示**当前生效源**。
+- **离线机一条龙** — 制作离线包 → `auto` 纯离线静默安装依赖，断网机器一次跑通。
+- **PyTorch 专用通道** — 自动检测 NVIDIA GPU / CUDA，直连官方源装 cu132/cu126/cu121 或 CPU 版。
+- **启动参数全兼容** — 详见下表，支持脚本化调用（退出码 `0` 成功 / `1` 失败）。
 - **全中文交互界面**。
 
 ## 系统要求
 
-| | |
-|---|---|
-| 操作系统 | Windows 10 (1803+) / Windows 11 / Windows Server 2019 / 2022 / 2025 |
-| 运行环境 | Windows PowerShell 5.1（系统自带 `powershell.exe`） |
-| 依赖工具 | `curl.exe` 与 `tar.exe`（上述系统自带）；7-Zip 为可选解压兜底 |
-| 网络 | 仅在线安装需要；离线安装完全断网可用 |
-
-更早的 Windows 版本不支持（缺少自带的 `curl.exe`）。
+| | Windows 版 (`PyManager.ps1`) | Linux 版 (`PyManager.sh`) |
+|---|---|---|
+| 系统 | Windows 10 (1803+) / 11 / Server 2019+ | CentOS 7+ / Debian 10+ / Ubuntu 18.04+ |
+| 运行环境 | Windows PowerShell 5.1（系统自带） | bash + pyenv 托管（脚本可自动装） |
+| 依赖工具 | `curl.exe`、`tar.exe`（系统自带） | curl git tar sha256sum mktemp awk getent |
+| 网络 | 仅在线功能需要；离线功能完全断网可用 | 同左 |
+| Linux 注意 | — | 必须保持 LF 行尾；从 Windows 拷贝先执行 `sed -i 's/\r$//' PyManager.sh` |
 
 ## 快速开始
 
 ```powershell
-# 1. 把 PyVersions.ps1 放到任意目录 (如 D:\Tools)
-# 2. 交互菜单:
-powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1
-# 3. 或直接部署指定版本:
-powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1 3.12
-powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1 3.12.16
-```
-
-推荐右键脚本 → *使用 PowerShell 运行*，或按上述命令创建快捷方式。管理员权限可选——管理员写入系统级注册表/PATH（HKLM/HKCR），普通用户自动降级为当前用户位置（HKCU / 用户 PATH）。
-
-## 使用说明
-
-### 启动参数模式
-
-| 命令 | 语义 |
-|---|---|
-| `PyVersions.ps1` | 进入交互主菜单 |
-| `PyVersions.ps1 3.12` | 直接部署 3.12 系列（大版本语义：在线优先 + 失败降级本地） |
-| `PyVersions.ps1 3.12.16` | 直接部署精确版本（本地优先，本地无则在线） |
-| `PyVersions.ps1 -h` / `--help` | 显示帮助 |
-
-参数模式退出码：`0` 部署成功（或保留现有安装），`1` 部署失败或参数无效；部署过程中的确认项（安装目录 / 覆盖确认 / 注册表导入）仍按交互进行，管道输入 EOF 时按默认值处理（保留现有安装 / 跳过导入）。
-
-### [1] 部署 Python（离线包 + 在线 融合）
-
-进入后自动罗列脚本目录内的离线压缩包（同版本多构建日期仅显示最新的一个），按输入自动选择来源：
-
-| 输入 | 语义 |
-|---|---|
-| 编号（如 `1`） | 强制使用对应离线包部署 |
-| 完整版本（如 `3.12.16`） | 本地优先，本地没有该精确版本则转在线查找 |
-| 大版本（如 `3.12`） | **在线优先**取该系列最新构建；本地已有相同压缩包时零下载；失败自动**降级**本地离线包 |
-| `o [版本]`（如 `o 3.13`） | **强制在线**（忽略本地包）；裸 `o` 等价 `o 3.12` |
-| 直接回车 | 等价输入 `3.12` |
-
-随后选择安装目录（见下表）→ 压缩包准备（本地复用或下载，命中缓存免下载）→ 临时目录解压 → 健康检查 → 整体替换 → 确认 `Y` 导入注册表 / 关联 / PATH。
-
-本地离线包全部自检失败时（坏包已自动删除），可确认后转在线重新下载安装——在线源有更多历史构建，能绕过缺陷构建；脚本目录没有离线包时，直接进入在线模式。
-
-### [2] 清理 / 卸载
-
-罗列两种模式供选择：
-
-- **[1] 仅清理** — 删除该版本的注册表键 / 文件关联 / PATH 条目（文件保留）。
-- **[2] 卸载** — 额外删除安装目录，需完整输入版本号二次确认。
-
-### [3] 查看已注册版本 / 切换主用
-
-罗列本机全部已注册 Python（注册表 + PATH，双 hive）。存在两个及以上有效版本时可**设为主用**：PATH 条目置前，`.py`/`.pyc`/`.pyw` 关联指向它；当前主用版本以绿色 `***` 标注。
-
-### 安装目录
-
-安装时内置三个备选（也可直接输入自定义路径）：
-
-| # | 位置 | 说明 |
-|---|---|---|
-| 1 | `D:\Python\python<XY>`（可通过 `$ExtractParentDir` 配置） | 本工具默认 |
-| 2 | `%ProgramFiles%\Python<XY>`（脚本内经 `%ProgramW6432%` 解析，避开 32 位进程重定向） | 官方安装器惯例，All Users（需管理员） |
-| 3 | `%LocalAppData%\Programs\Python\Python<XY>` | 官方安装器惯例，当前用户 |
-
-`<XY>` 为去掉点号的版本号，如 `Python312`。自定义路径的父级目录不存在时会自动**逐层创建**；不可达的盘符 / 网络共享在选择时即时拦截提示；安装目录不能位于盘根 / 共享根。目标目录已存在时可选 **覆盖安装 / 修复注册表与 PATH（v1.10.0 新增，重装系统后恢复）/ 保留现有安装（默认）/ 更换目录**——直接回车保留现有安装，幂等重跑不会误清第三方包。
-
-### 局域网代理加速
-
-脚本内 `$GlobalProxyUrls` 预置了局域网代理候选（如 `http://localhost:56666`），每次部署前逐个 TCP 探测（200ms 超时），首个连通者**按次用于本次下载**（`curl -x` / `-Proxy` 参数传入）——**不改动系统代理配置，也不改写代理环境变量**；已预设 `http_proxy`/`https_proxy` 时直接沿用；全部不可达时回退系统代理，再回退直连。按需修改脚本配置区即可适配自己的内网环境。
-
-### pip 启动脚本
-
-每次部署会在 `Scripts` 下创建：
-
-- `pip.bat` — 通用入口
-- `pip3.12.bat` / `pip3.13.bat` … — 版本锁定，不受 PATH 顺序影响，等价官方安装器的 `pip3.X.exe`
-
-## 多版本行为说明
-
-| 场景 | `.py` 文件关联的变化 |
-|---|---|
-| 安装 A | 关联指向 A |
-| 再安装 B | 关联被 B 覆盖（后装赢得，与官方安装器一致） |
-| 卸载 B（A 还在） | 自动**重定向回 A** |
-| 卸载 A（关联已在 B 上） | 不动——关联不属于 A |
-| 卸载唯一版本 | 删除关联（无剩余版本可接管） |
-| 两个注册指向同一安装目录 | 视为共享目录：卸载绝不删除文件，其关联与 PATH 条目保留 |
-
-## 工作原理
-
-- 版本发现走 [astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone)：优先零 API 通道（`releases/latest` HTTP 302 重定向 + `releases.atom` 提取最近 3 个标签），GitHub API 作为旧大版本盲区的回退；再按标签拉取 `SHA256SUMS` 清单匹配资源名 `cpython-<ver>+<date>-x86_64-pc-windows-msvc-install_only.tar.gz` 并用于完整性校验。
-- 注册表遵循 [PEP 514](https://peps.python.org/pep-0514/)（`PythonCore\<tag>`），`py.exe`、VS Code 等工具均按此扫描。
-- 健康检查的由来：部分 20261110 期构建的 `glob`/`pathlib` 链路存在缺陷，只在 pip 运行时暴露——自检正是为了在进入你的机器前拦住这类问题。
-- PATH 变更通过 `WM_SETTINGCHANGE` 广播；已打开的终端需要重开。
-
-## 常见问题
-
-**Q: 需要管理员权限吗？**
-仅当选 All Users 位置（`%ProgramFiles%\...`）或希望写系统级 PATH/关联时需要；否则全程按当前用户工作。
-
-**Q: 能移动安装位置吗？**
-先装到新目录（旧目录保留），再用菜单 [3] 切换主用版本，最后卸载旧目录的注册即可。
-
-**Q: 构建自检失败了怎么办？**
-无需处理——PyVersions 会删除坏包并自动回退次新构建。
-
-**Q: 会影响已有的官方 Python 安装吗？**
-清理/卸载只针对你输入的那个版本；切换主用只调整 PATH 顺序与关联指向。
-
-## PyManager — 一体化融合版（推荐）
-
-PyVersions 与 PyStation 的融合版：一个脚本同时管理 **Python 解释器**（部署 / 修复 / 卸载 / 切换）与 **第三方库**（源 / 在线 / 离线 / 诊断），每平台一个文件。
-
-| 文件 | 平台 | 版本 |
-|---|---|---|
-| `PyManager.ps1` | Windows PowerShell 5.1+ | v3.2.0 |
-| `PyManager.sh` | Linux（CentOS 7+ / Debian 10+ / Ubuntu 18.04+，pyenv 托管） | v3.2.0 |
-
-主菜单（扁平化，直接呈现全部功能）：
-
-```
-  PyManager  v3.2.0
-  Python 环境一体化管理工作站 (解释器 + 库)
-  ------------------------------------------------------
-  [1] 部署 Python              (离线包 + 在线下载, 注册表/PATH 自动集成)
-  [2] 清理 / 卸载指定版本      (注册表 / PATH / 文件)
-  [3] 查看已注册版本           (可切换主用版本)
-  [4] 配置 pip 镜像源          (查看 / 切换 / 恢复 / 自定义)
-  [5] 在线安装                 (依赖 / 单库 / PyTorch / 升级 pip)
-  [6] 离线部署                 (制作离线包 / 仓库管理 / auto 静默)
-  [7] 环境诊断                 (库清单 / 查询 / 导出 requirements / 清缓存)
-  [0] 退出
-```
-
-融合增益：
-
-- **解释器 → 库 无缝衔接** — 部署完成即可进入库管理；库管理自动发现已注册解释器（Windows 读 PEP 514 注册表，Linux 走 pyenv 已装版本引导选择），无需拖拽指定
-- **离线机一条龙** — 部署离线解释器 + `auto` 纯离线装库，一个脚本一次运行完成
-- **交互底座去重** — 两套脚本共用的输入/探测/代理逻辑合并为一份实现
-- **启动参数全兼容** — `3.12` 部署版本 / `*.tar.gz` 部署本地离线包 / `requirements.txt` 直接装库 / `auto [python]` 静默部署 / `<python.exe 路径>` 指定解释器
-
-```powershell
-# Windows
+# Windows: 把 PyManager.ps1 放到任意目录
 powershell.exe -ExecutionPolicy Bypass -File PyManager.ps1
-powershell.exe -ExecutionPolicy Bypass -File PyManager.ps1 3.12
 ```
 
 ```bash
 # Linux
 bash PyManager.sh
-bash PyManager.sh 3.12.16
 ```
 
-## PyStation — Python 库管理工具（同仓库附赠）
+也支持把文件**直接拖到脚本图标上**运行（Windows）：拖 `requirements*.txt` 直接装库，拖 `.tar.gz` 直接部署解释器，拖 `python.exe` 以该解释器进入库管理。
 
-| 脚本 | 平台 | 版本 | 说明 |
-|---|---|---|---|
-| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.6 | Python 库在线/离线一体化管理 |
-| `PyStation.sh` | Linux（Debian 12 + pyenv，兼容其他系统 Python） | v1.3.2 | 同功能 Linux 版 |
+## 启动参数
 
-功能概览：
+| 命令 | 语义 |
+|---|---|
+| `PyManager.ps1` / `bash PyManager.sh` | 进入交互主菜单 |
+| `PyManager.ps1 3.12` | 直接部署 3.12 系列（在线优先，失败降级本地离线包） |
+| `PyManager.ps1 3.12.16` | 直接部署精确版本（本地优先，本地无则在线） |
+| `PyManager.ps1 <离线包.tar.gz>` | 部署指定本地离线压缩包 |
+| `PyManager.ps1 requirements.txt` | 直接按清单进行依赖安装，完成后回主菜单 |
+| `PyManager.ps1 auto [python.exe]` | 库纯离线静默部署（需先制作离线包） |
+| `PyManager.ps1 <python.exe 路径>` | 以指定解释器进入库管理 |
+| `-h` / `--help` / `/?` | 显示帮助 |
 
-- **镜像源管理** — pip.ini / pip.conf 镜像源查看、切换、恢复、自定义
-- **在线安装** — requirements 依赖安装 / 单库安装 / PyTorch（CUDA 适配）/ pip 工具链升级 / 临时源
-- **离线部署** — 制作离线包、离线仓库管理、`auto` 纯离线静默部署（`PyStation.ps1 auto [python.exe]`）
-- **环境诊断** — 环境信息 / 库清单 / 查询 / 导出 requirements / 清理缓存
+## 功能分区说明
 
-用法：
+### 解释器管理 [1]-[3]
+
+- **[1] 部署 Python** — 融合入口：编号 / 精确版本 / 大版本 / `o [版本]` 自动选择本地或在线来源；安装目录内置三个备选（默认 `D:\Python\python<XY>`，也可自定义），目标目录已存在时可选 **覆盖安装 / 修复注册表与 PATH / 保留现有安装（默认）/ 更换目录**。
+- **[2] 清理 / 卸载** — [1] 仅清理注册表、关联、PATH（文件保留）；[2] 连同安装目录删除（需完整输入版本号二次确认）。
+- **[3] 已注册版本** — 罗列全部已注册 Python（注册表 + PATH 双 hive），一键设为主用（PATH 置前 + 关联指向），当前主用以绿色 `***` 标注。
+
+### 库管理 [4]-[7]
+
+- **[4] 配置镜像源** — 公共源（清华 / 阿里 / 腾讯 / 华为 / 中科大）+ 内网源 + 自定义源 + 恢复官方 + 打开配置目录；顶部实时显示**当前生效源**。
+- **[5] 在线安装** — requirements 依赖（离线包优先 + 在线补齐的智能混合）/ 单库 / PyTorch（GPU 自动检测）/ pip 工具链升级 / 本次临时源。
+- **[6] 离线部署** — 制作离线包（含全部依赖 wheel）/ 离线仓库管理 / `auto` 纯离线静默部署。
+- **[7] 环境诊断** — 环境信息 / 库清单 / 查询指定库 / 导出 requirements / pip 缓存管理。
+
+## 工作原理（Windows）
+
+- 版本发现走 [astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone)：零 API 通道（`releases/latest` HTTP 302 + `releases.atom`）优先，GitHub API 兜底；按标签拉取 `SHA256SUMS` 清单匹配资源名并用于完整性校验。
+- 注册表遵循 [PEP 514](https://peps.python.org/pep-0514/)（`PythonCore\<tag>`），`py.exe`、VS Code 等工具均按此扫描。
+- PATH 变更通过 `WM_SETTINGCHANGE` 广播；已打开的终端需重开。
+- 局域网代理加速：部署前 TCP 探测代理候选列表（200ms 超时），连通即按次使用（不改系统代理、不改环境变量）；失败自动回退系统代理 / 直连，另备 GitHub 加速镜像。
+
+## 常见问题
+
+**Q: 需要管理员权限吗？**
+仅当选 All Users 安装位置或希望写系统级注册表 / PATH 时需要；否则全程按当前用户工作（HKCU / 用户 PATH）。
+
+**Q: 重装系统后怎么恢复？**
+安装目录（如 `D:\Python\python3.12`）还在的话，运行脚本 → `[1]` → 输入或回车选中该目录 → 在"目录已存在"界面选 **[R]**，即可不动文件恢复注册表 / 关联 / PATH。
+
+**Q: 会影响已有的官方 Python 安装吗？**
+卸载 / 清理只针对你输入的版本；切换主用只调整 PATH 顺序与关联指向。
+
+**Q: pip 装包一直报错怎么办？**
+先在 `[4] 配置镜像源` 确认"当前生效源"是否可达（内网源离开内网必失败），或换一个公共镜像源再试；单次下载失败重跑即可，pip 缓存不会重复下载。
+
+---
+
+## PyVersions — Python 独立版管理工具（附赠）
+
+轻量版：只管解释器，不管库。适合只需要"装 / 切 / 卸 Python"的场景。
+
+| 文件 | 平台 | 版本 |
+|---|---|---|
+| `PyVersions.ps1` | Windows PowerShell 5.1+ | v1.10.0 |
+| `PyVersions_pyenv.sh` | Linux（pyenv 托管） | v1.9.2 |
 
 ```powershell
-# Windows（支持拖拽 python.exe 或 requirements*.txt 到脚本图标运行）
-powershell.exe -ExecutionPolicy Bypass -File PyStation.ps1
-powershell.exe -ExecutionPolicy Bypass -File PyStation.ps1 requirements.txt
+powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1            # 交互菜单
+powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1 3.12.16    # 直接部署
 ```
 
-```bash
-# Linux
-./PyStation.sh                    # 交互菜单
-./PyStation.sh requirements.txt   # 直接按清单安装
-./PyStation.sh auto               # 纯离线静默部署
-```
+功能与 PyManager 的 [1]-[3] 一致（统一部署 / SHA256 校验 / 自氎回退 / 注册表修复 / 安全卸载 / 切换主用），独有 `o [版本]` 强制在线参数与更细的缓存治理。
 
-> `PyStation.sh` 必须保持 LF 行尾、UTF-8 编码；从 Windows 拷贝后先执行 `sed -i 's/\r$//' PyStation.sh`。
+## PyStation — Python 库管理工具（附赠）
+
+轻量版：只管库，不管解释器。适合解释器已就绪、只要"装 / 管 Python 库"的场景。
+
+| 文件 | 平台 | 版本 |
+|---|---|---|
+| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.6 |
+| `PyStation.sh` | Linux（Debian 12 + pyenv，兼容其他系统 Python） | v1.3.2 |
+
+功能与 PyManager 的 [4]-[7] 一致（镜像源 / 在线安装 / 离线部署 / 环境诊断），支持拖拽 `requirements*.txt` 与 `python.exe` 运行。
+
+---
 
 ## 许可证
 
