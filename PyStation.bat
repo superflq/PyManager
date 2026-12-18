@@ -1,9 +1,9 @@
 @echo off
 setlocal enabledelayedexpansion
-title PyStation v1.6.1 - Python 库在线/离线一体化管理工具
+title PyStation v1.6.2 - Python 库在线/离线一体化管理工具
 
 :: ============================================================
-::  PyStation.bat v1.6.1 - Python 库在线/离线一体化管理工具
+::  PyStation.bat v1.6.2 - Python 库在线/离线一体化管理工具
 ::  融合: Python_PIP.bat (镜像源管理)
 ::        + Py_requirements.bat (在线安装/PyTorch/缓存)
 ::        + Deploy.bat (离线部署, 兼容 auto 静默模式)
@@ -106,11 +106,10 @@ if defined REQ_TARGET (
 :MENU
 cls
 echo ==========================================================
-echo          PyStation v1.6.1 - Python 库一体化管理工作站
+echo          PyStation v1.6.2 - Python 库一体化管理工作站
 echo ==========================================================
 echo  [环境信息]
 echo   Python  : %PY_DESC%
-echo   缓存目录: %PIP_CACHE_DIR%
 set "CUR_SRC_URL="
 "%PY%" -m pip config list > "%TEMP%\pystation_src.txt" 2>nul <nul
 for /f "tokens=2 delims==" %%u in ('findstr /i "index-url" "%TEMP%\pystation_src.txt" 2^>nul') do set "CUR_SRC_URL=%%u"

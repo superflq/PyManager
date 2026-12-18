@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  PyStation.sh v1.3.3 - Python 库在线/离线一体化管理工具 (Linux 版)
+#  PyStation.sh v1.3.5 - Python 库在线/离线一体化管理工具 (Linux 版)
 #  平台: Debian 12 + pyenv (兼容其他系统 Python 管理)
 #  移植自: PyStation.bat v1.2.0 (Windows)
 #  功能: 配置源管理 | 在线安装(依赖/单库/PyTorch/升级pip/临时源)
@@ -13,7 +13,7 @@
 #        若从 Windows 拷贝, 先执行: sed -i 's/\r$//' PyStation.sh
 # ============================================================
 
-VERSION="1.3.3"
+VERSION="1.3.5"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -189,7 +189,6 @@ menu_main() {
         echo " [环境信息]"
         echo "  Python  : $PY_DESC"
         echo "  pyenv   : $(pyenv_desc)"
-        echo "  缓存目录: ${PIP_CACHE_DIR:-\$HOME/.cache/pip}"
         echo "  当前源  : $(cur_src_desc "$(get_current_url)")"
         echo "----------------------------------------------------------"
         echo " [功能菜单]"
