@@ -1977,7 +1977,7 @@ main_menu() {
             echo "  Python  : 未就绪 (使用 [4]-[7] 时自动引导选择)"
         fi
         echo "  pyenv   : $(pyenv_desc)"
-        echo "  pyenv 根: $PYENV_ROOT | 包缓存: $CACHE_DIR"
+        echo "  pyenv 根: $PYENV_ROOT"
         echo "----------------------------------------------------------"
         echo " ── 解释器管理 ──────────────────────────────────────"
         echo "   1. 部署 Python     离线包 / 在线下载, SHA256 校验+健康自检"
