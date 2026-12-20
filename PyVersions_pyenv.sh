@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 # 脚本名称: PyVersions_pyenv.sh
-# 版本:     v1.9.2 (定稿) (与 PyVersions.ps1 同步演进)
+# 版本:     v1.9.3 (定稿) (与 PyVersions.ps1 同步演进)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64 / i686)
 # 功能描述: 免编译一键安装指定版本 Python —— 使用 python-build-standalone
 #           官方预编译包(含 SHA256 完整性校验与标准库/pip 健康自检), 由 pyenv 统一管理,
@@ -371,6 +371,34 @@ cleanup_old_caches() {
     done
 }
 
+# 启动清理: 缓存目录内同版本存在多个构建日期时仅保留最新一个, 旧日期包直接删除
+cleanup_dup_caches() {
+    [ -d "$CACHE_DIR" ] || return 0
+    local f base ver
+    local -A best=()
+    for f in "$CACHE_DIR"/cpython-*-"${URL_ARCH}"-install_only.tar.gz; do
+        [ -f "$f" ] || continue
+        base=$(basename "$f")
+        [[ "$base" =~ ^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})- ]] || continue
+        ver="${BASH_REMATCH[1]}"
+        if [ -z "${best[$ver]:-}" ] || [ "${BASH_REMATCH[2]}" \> "${best[$ver]%%|*}" ]; then
+            best["$ver"]="${BASH_REMATCH[2]}|$f"
+        fi
+    done
+    for f in "$CACHE_DIR"/cpython-*-"${URL_ARCH}"-install_only.tar.gz; do
+        [ -f "$f" ] || continue
+        base=$(basename "$f")
+        [[ "$base" =~ ^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})- ]] || continue
+        ver="${BASH_REMATCH[1]}"
+        [ -n "${best[$ver]:-}" ] || continue
+        if [ "${best[$ver]#*|}" != "$f" ]; then
+            echo "启动清理: 删除同版本旧日期缓存包 $(basename "$f")"
+            rm -f "$f"
+        fi
+    done
+    return 0
+}
+
 # 收尾汇总与常用命令速查面板
 print_summary_and_cheatsheet() {
     local ver="$1"
@@ -540,6 +568,9 @@ deploy_flow() {
     USER_CONFIRMED_REINSTALL=0
     PROXY_READY=0   # 每次部署重新解析代理 (局域网代理可能在两次部署间上线/下线)
 
+    # 启动清理: 缓存目录内同版本旧日期包仅保留最新 (使罗列结果与磁盘一致, 获取新版本后历史包自动清除)
+    cleanup_dup_caches
+
     # 组装初始候选队列: 每项格式 "来源(local/online)|版本|ReleaseTag|文件名|路径或URL"
     if [ -n "${FORCED_LOCAL_QUEUE:-}" ]; then
         # 交互菜单指定编号: 强制使用某个本地缓存包
@@ -668,9 +699,21 @@ list_local_cache_menu() {
         base=$(basename "$f")
         if [[ "$base" =~ ^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})- ]]; then
             ver="${BASH_REMATCH[1]}"
-            [[ -n "${seen[$ver]:-}" ]] && continue
-            seen["$ver"]=1
-            lines="${lines}${ver}|${f}"$'\n'
+            # 同版本多构建日期仅保留日期最新者 (glob 按文件名升序, 首个未必最新)
+            if [ -z "${seen[$ver]:-}" ] || [ "${BASH_REMATCH[2]}" \> "${seen[$ver]%%|*}" ]; then
+                seen["$ver"]="${BASH_REMATCH[2]}|${f}"
+            fi
+        fi
+    done
+    for f in "$CACHE_DIR"/cpython-*-"${URL_ARCH}"-install_only.tar.gz; do
+        [ -f "$f" ] || continue
+        base=$(basename "$f")
+        if [[ "$base" =~ ^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})- ]]; then
+            ver="${BASH_REMATCH[1]}"
+            [ -n "${seen[$ver]:-}" ] || continue
+            if [ "${seen[$ver]#*|}" = "$f" ]; then
+                lines="${lines}${ver}|${f}"$'\n'
+            fi
         fi
     done
     [ -n "$lines" ] || return 0
@@ -707,6 +750,7 @@ uninstall_version() {
 
 # 部署入口 (交互): 统一输入语义 编号=强制本地包 | o [版本]=强制在线 | 版本号=智能部署 | 回车=默认
 deploy_interactive() {
+    cleanup_dup_caches
     list_local_cache_menu
     echo ""
     echo "=================================================="

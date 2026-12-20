@@ -6,7 +6,7 @@
 
 ```
   ======================================================
-    PyManager  v3.2.3
+    PyManager  v3.2.5
     Python 环境一体化管理工作站 (解释器 + 库)
   ======================================================
   当前权限: 管理员 (写入系统级注册表 / 系统 PATH)
@@ -38,7 +38,7 @@
 - **多版本共存与安全卸载** — 每版本独立目录，`pip3.X.bat` 版本锁定；卸载自动清理注册表/关联/PATH，关联自动重定向到剩余最新版本。
 - **镜像源全管理** — 清华 / 阿里 / 腾讯 / 华为 / 中科大 / 内网 devpi 节点 / PyPI 官方 / 自定义，一键写入 pip.ini(pip.conf)，菜单实时显示**当前生效源**。
 - **离线机一条龙** — 制作离线包 → `auto` 纯离线静默安装依赖，断网机器一次跑通。
-- **PyTorch 专用通道** — 自动检测 NVIDIA GPU / CUDA，直连官方源装 cu132/cu126/cu121 或 CPU 版。
+- **PyTorch 专用通道** — 自动检测 NVIDIA GPU / CUDA，直连官方源装 cu135/cu132/cu126/cu121 或 CPU 版。
 - **启动参数全兼容** — 详见下表，支持脚本化调用（退出码 `0` 成功 / `1` 失败）。
 - **全中文交互界面**。
 
@@ -123,8 +123,8 @@ bash PyManager.sh
 
 | 文件 | 平台 | 版本 |
 |---|---|---|
-| `PyVersions.ps1` | Windows PowerShell 5.1+ | v1.10.0 |
-| `PyVersions_pyenv.sh` | Linux（pyenv 托管） | v1.9.2 |
+| `PyVersions.ps1` | Windows PowerShell 5.1+ | v1.10.1 |
+| `PyVersions_pyenv.sh` | Linux（pyenv 托管） | v1.9.3 |
 
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1            # 交互菜单
@@ -139,9 +139,9 @@ powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1 3.12.16    # 直接�
 
 | 文件 | 平台 | 版本 |
 |---|---|---|
-| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.8 |
-| `PyStation.sh` | Linux（Debian 12 + pyenv，兼容其他系统 Python） | v1.3.5 |
-| `PyStation.bat` | Windows CMD（双击运行 / 拖拽 / auto 静默） | v1.6.2 |
+| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.9 |
+| `PyStation.sh` | Linux（Debian 12 + pyenv，兼容其他系统 Python） | v1.3.6 |
+| `PyStation.bat` | Windows CMD（双击运行 / 拖拽 / auto 静默） | v1.6.3 |
 
 功能与 PyManager 的 [4]-[7] 一致（镜像源 / 在线安装 / 离线部署 / 环境诊断），支持拖拽 `requirements*.txt` 与 `python.exe` 运行；`PyStation.bat` 为免装 PowerShell 场景的 CMD 版（GBK 编码），`PyStation.bat auto` 即远程静默离线部署。
 

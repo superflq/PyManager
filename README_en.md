@@ -6,7 +6,7 @@
 
 ```
   ======================================================
-    PyManager  v3.2.3
+    PyManager  v3.2.5
     Python 环境一体化管理工作站 (解释器 + 库)
   ======================================================
   Privilege : Administrator (writes system registry / system PATH)
@@ -38,7 +38,7 @@ Two **standalone lightweight tools** are also bundled for single-purpose use: [P
 - **Multi-version coexistence & safe uninstall** — One directory per version, version-locked `pip3.X.bat`; uninstalling redirects associations to the newest remaining version.
 - **Full mirror management** — Tsinghua / Aliyun / Tencent / Huawei / USTC / intranet devpi / official PyPI / custom, one-click write to pip.ini (pip.conf), with the **currently active source** always shown.
 - **Offline one-stop flow** — Build offline bundles → `auto` silent offline install; fully air-gapped machines covered in one run.
-- **PyTorch channel** — Auto-detects NVIDIA GPU / CUDA and installs cu132/cu126/cu121 or CPU builds from the official index.
+- **PyTorch channel** — Auto-detects NVIDIA GPU / CUDA and installs cu135/cu132/cu126/cu121 or CPU builds from the official index.
 - **Rich CLI arguments** — See the table below; scriptable with exit codes (`0` success / `1` failure).
 - **Fully Chinese interactive UI**.
 
@@ -123,8 +123,8 @@ Lightweight: interpreters only.
 
 | File | Platform | Version |
 |---|---|---|
-| `PyVersions.ps1` | Windows PowerShell 5.1+ | v1.10.0 |
-| `PyVersions_pyenv.sh` | Linux (pyenv-managed) | v1.9.2 |
+| `PyVersions.ps1` | Windows PowerShell 5.1+ | v1.10.1 |
+| `PyVersions_pyenv.sh` | Linux (pyenv-managed) | v1.9.3 |
 
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1            # menu
@@ -139,9 +139,9 @@ Lightweight: packages only.
 
 | File | Platform | Version |
 |---|---|---|
-| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.8 |
-| `PyStation.sh` | Linux (Debian 12 + pyenv, other system Pythons compatible) | v1.3.5 |
-| `PyStation.bat` | Windows CMD (double-click / drag & drop / auto silent) | v1.6.2 |
+| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.9 |
+| `PyStation.sh` | Linux (Debian 12 + pyenv, other system Pythons compatible) | v1.3.6 |
+| `PyStation.bat` | Windows CMD (double-click / drag & drop / auto silent) | v1.6.3 |
 
 Same capabilities as PyManager's [4]-[7] (mirrors / online install / offline deploy / diagnostics), with drag & drop for `requirements*.txt` and `python.exe`. `PyStation.bat` is a CMD edition for machines without PowerShell execution policy concerns (GBK encoded); `PyStation.bat auto` runs the silent offline deploy.
 

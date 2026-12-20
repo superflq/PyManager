@@ -1,5 +1,5 @@
 ﻿# =========================================================
-#  PyManager  v3.2.3
+#  PyManager  v3.2.5
 #  Python 环境一体化管理工作站 (解释器管理 + 库管理)
 #  由 PyVersions.ps1 v1.10.0 与 PyStation.ps1 v2.0.5 融合而来
 #  下载源: astral-sh/python-build-standalone (持续更新)
@@ -111,7 +111,7 @@ $TarExe      = Join-Path $env:SystemRoot "System32\tar.exe"
 
 
 
-try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.2.3 - Python 环境一体化管理工作站' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.2.5 - Python 环境一体化管理工作站' } catch { }
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
 # ----------------------- 启动参数解析 (兼容 PyVersions 与 PyStation 两种语义) -----------------------
@@ -648,6 +648,25 @@ function Remove-StaleCaches([string]$pyFullVer, [string]$keepName) {
             Write-Host "清理同版本旧日期缓存: $($_.Name)" -ForegroundColor DarkYellow
             Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue
         }
+}
+
+# 启动清理: 同版本+架构存在多个构建日期的离线包时仅保留最新, 旧日期包直接删除
+# (仅处理 cpython-<版本>+<日期>-<架构>-pc-windows-msvc-install_only.tar.gz 严格命名的文件, 其余一律不动)
+function Remove-DuplicateArchives {
+    $byKey = @{}
+    foreach ($f in @(Get-ChildItem -Path $PSScriptRoot -Filter "cpython-*-pc-windows-msvc-install_only.tar.gz" -File -ErrorAction SilentlyContinue)) {
+        if ($f.Name -notmatch '^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})-(x86_64|aarch64|i686)-pc-windows-msvc') { continue }
+        $key = "$($Matches[1])|$($Matches[3])"
+        if (-not $byKey.ContainsKey($key)) { $byKey[$key] = @() }
+        $byKey[$key] += [PSCustomObject]@{ Name = $f.Name; Path = $f.FullName; Date = $Matches[2] }
+    }
+    foreach ($group in @($byKey.Values)) {
+        $sorted = @($group | Sort-Object Date -Descending)
+        for ($i = 1; $i -lt $sorted.Count; $i++) {
+            Write-Host "启动清理: 删除同版本旧日期离线包 $($sorted[$i].Name)" -ForegroundColor DarkYellow
+            Remove-Item -Path $sorted[$i].Path -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # ============ 功能 1 内部: 在线部署执行体 (供统一部署流程调用) ============
@@ -1344,6 +1363,9 @@ function Invoke-DeployFlow([string]$PresetVersion = "") {
     Write-Host "  - 同一版本存在多个构建日期时, 仅显示最新的一个"
     Write-Host "  - 按输入自动选择 本地离线包 或 在线下载, 后续部署流程完全一致"
     Write-Host ""
+
+    # 启动清理: 同版本旧日期离线包仅保留最新 (使罗列结果与磁盘一致, 获取新版本后历史包自动清除)
+    Remove-DuplicateArchives
 
     $archives = @(Get-OfflineArchives)
     if ($archives.Count -eq 0) {
@@ -2917,18 +2939,19 @@ function Start-TorchInstall {
     Write-Host '                 [PyTorch 安装] 独立模块'
     Write-Host '=========================================================='
     $nvidia = Get-Command 'nvidia-smi' -ErrorAction SilentlyContinue
-    if ($nvidia) { $gpuInfo = '检测到 NVIDIA GPU'; $suggest = 'cu132' }
+    if ($nvidia) { $gpuInfo = '检测到 NVIDIA GPU'; $suggest = 'cu135' }
     else         { $gpuInfo = '未检测到 NVIDIA GPU'; $suggest = 'CPU' }
     Write-Host " [GPU 检测] $gpuInfo  ->  推荐版本: $suggest"
     Write-Host '----------------------------------------------------------'
     Write-Host ' 说明: CUDA 版本需使用 PyTorch 官方源下载'
     Write-Host '       (国内镜像不含 CUDA 版 wheel 包), CPU 版可走镜像源。'
     Write-Host '----------------------------------------------------------'
-    Write-Host '   1. 自动检测安装 (直接回车) : GPU -> CUDA 13.2 / 无 GPU -> CPU'
-    Write-Host '   2. CUDA 13.2   (cu132)'
-    Write-Host '   3. CUDA 12.6   (cu126)'
-    Write-Host '   4. CUDA 12.1   (cu121)'
-    Write-Host '   5. CPU 版本    (可选择镜像源加速)'
+    Write-Host '   1. 自动检测安装 (直接回车) : GPU -> CUDA 13.5 / 无 GPU -> CPU'
+    Write-Host '   2. CUDA 13.5   (cu135)'
+    Write-Host '   3. CUDA 13.2   (cu132)'
+    Write-Host '   4. CUDA 12.6   (cu126)'
+    Write-Host '   5. CUDA 12.1   (cu121)'
+    Write-Host '   6. CPU 版本    (可选择镜像源加速)'
     Write-Host '   0. 返回上级菜单'
     Write-Host '=========================================================='
     while ($true) {
@@ -2936,11 +2959,12 @@ function Start-TorchInstall {
         if ($null -eq $sel) { return }
         if ($sel -eq '') { $sel = '1' }
         if ($sel -eq '0') { Show-OnlineMenu; return }
-        if ($sel -eq '1') { if ($nvidia) { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu132' } else { Invoke-TorchCpu } ; return }
-        if ($sel -eq '2') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu132'; return }
-        if ($sel -eq '3') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu126'; return }
-        if ($sel -eq '4') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu121'; return }
-        if ($sel -eq '5') { Invoke-TorchCpu; return }
+        if ($sel -eq '1') { if ($nvidia) { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu135' } else { Invoke-TorchCpu } ; return }
+        if ($sel -eq '2') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu135'; return }
+        if ($sel -eq '3') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu132'; return }
+        if ($sel -eq '4') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu126'; return }
+        if ($sel -eq '5') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu121'; return }
+        if ($sel -eq '6') { Invoke-TorchCpu; return }
         Write-Host '[错误] 无效的选项！' -ForegroundColor Red
     }
 }
@@ -3545,7 +3569,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "    PyManager  " -ForegroundColor Cyan -NoNewline
-    Write-Host "v3.2.3" -ForegroundColor Yellow
+    Write-Host "v3.2.5" -ForegroundColor Yellow
     Write-Host "    Python 环境一体化管理工作站 (解释器 + 库)" -ForegroundColor DarkGray
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "  当前权限: " -NoNewline

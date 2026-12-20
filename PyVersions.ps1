@@ -1,5 +1,5 @@
 ﻿# =========================================================
-#  PyVersions  v1.10.0 (定稿)
+#  PyVersions  v1.10.1 (定稿)
 #  Python 独立版 (install_only) 多版本管理工具
 #  下载源: astral-sh/python-build-standalone (持续更新)
 #
@@ -578,6 +578,25 @@ function Remove-StaleCaches([string]$pyFullVer, [string]$keepName) {
             Write-Host "清理同版本旧日期缓存: $($_.Name)" -ForegroundColor DarkYellow
             Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue
         }
+}
+
+# 启动清理: 同版本+架构存在多个构建日期的离线包时仅保留最新, 旧日期包直接删除
+# (仅处理 cpython-<版本>+<日期>-<架构>-pc-windows-msvc-install_only.tar.gz 严格命名的文件, 其余一律不动)
+function Remove-DuplicateArchives {
+    $byKey = @{}
+    foreach ($f in @(Get-ChildItem -Path $PSScriptRoot -Filter "cpython-*-pc-windows-msvc-install_only.tar.gz" -File -ErrorAction SilentlyContinue)) {
+        if ($f.Name -notmatch '^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})-(x86_64|aarch64|i686)-pc-windows-msvc') { continue }
+        $key = "$($Matches[1])|$($Matches[3])"
+        if (-not $byKey.ContainsKey($key)) { $byKey[$key] = @() }
+        $byKey[$key] += [PSCustomObject]@{ Name = $f.Name; Path = $f.FullName; Date = $Matches[2] }
+    }
+    foreach ($group in @($byKey.Values)) {
+        $sorted = @($group | Sort-Object Date -Descending)
+        for ($i = 1; $i -lt $sorted.Count; $i++) {
+            Write-Host "启动清理: 删除同版本旧日期离线包 $($sorted[$i].Name)" -ForegroundColor DarkYellow
+            Remove-Item -Path $sorted[$i].Path -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # ============ 功能 1 内部: 在线部署执行体 (供统一部署流程调用) ============
@@ -1274,6 +1293,9 @@ function Invoke-DeployFlow([string]$PresetVersion = "") {
     Write-Host "  - 同一版本存在多个构建日期时, 仅显示最新的一个"
     Write-Host "  - 按输入自动选择 本地离线包 或 在线下载, 后续部署流程完全一致"
     Write-Host ""
+
+    # 启动清理: 同版本旧日期离线包仅保留最新 (使罗列结果与磁盘一致, 获取新版本后历史包自动清除)
+    Remove-DuplicateArchives
 
     $archives = @(Get-OfflineArchives)
     if ($archives.Count -eq 0) {

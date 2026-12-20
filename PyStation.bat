@@ -1,9 +1,9 @@
 @echo off
 setlocal enabledelayedexpansion
-title PyStation v1.6.2 - Python 库在线/离线一体化管理工具
+title PyStation v1.6.3 - Python 库在线/离线一体化管理工具
 
 :: ============================================================
-::  PyStation.bat v1.6.2 - Python 库在线/离线一体化管理工具
+::  PyStation.bat v1.6.3 - Python 库在线/离线一体化管理工具
 ::  融合: Python_PIP.bat (镜像源管理)
 ::        + Py_requirements.bat (在线安装/PyTorch/缓存)
 ::        + Deploy.bat (离线部署, 兼容 auto 静默模式)
@@ -106,7 +106,7 @@ if defined REQ_TARGET (
 :MENU
 cls
 echo ==========================================================
-echo          PyStation v1.6.2 - Python 库一体化管理工作站
+echo          PyStation v1.6.3 - Python 库一体化管理工作站
 echo ==========================================================
 echo  [环境信息]
 echo   Python  : %PY_DESC%
@@ -324,7 +324,7 @@ echo ==========================================================
 where /q nvidia-smi
 if %errorlevel% == 0 (
     set "GPU_INFO=检测到 NVIDIA GPU"
-    set "GPU_SUGGEST=cu132"
+    set "GPU_SUGGEST=cu135"
 ) else (
     set "GPU_INFO=未检测到 NVIDIA GPU"
     set "GPU_SUGGEST=CPU"
@@ -334,11 +334,12 @@ echo ----------------------------------------------------------
 echo  说明: CUDA 版本需使用 PyTorch 官方源下载
 echo        ^(国内镜像不含 CUDA 版 wheel 包^)，CPU 版可走镜像源。
 echo ----------------------------------------------------------
-echo    1. 自动检测安装 ^(直接回车^) : GPU -^> CUDA 13.2 / 无 GPU -^> CPU
-echo    2. CUDA 13.2   ^(cu132^)
-echo    3. CUDA 12.6   ^(cu126^)
-echo    4. CUDA 12.1   ^(cu121^)
-echo    5. CPU 版本    ^(可选择镜像源加速^)
+echo    1. 自动检测安装 ^(直接回车^) : GPU -^> CUDA 13.5 / 无 GPU -^> CPU
+echo    2. CUDA 13.5   ^(cu135^)
+echo    3. CUDA 13.2   ^(cu132^)
+echo    4. CUDA 12.6   ^(cu126^)
+echo    5. CUDA 12.1   ^(cu121^)
+echo    6. CPU 版本    ^(可选择镜像源加速^)
 echo    0. 返回上级菜单
 echo ==========================================================
 set "T_SEL="
@@ -346,10 +347,11 @@ set /p "T_SEL=请输入选项编号 (直接回车=1): "
 if "%T_SEL%"=="" set "T_SEL=1"
 if "%T_SEL%"=="0" goto MENU_ONLINE
 if "%T_SEL%"=="1" goto TORCH_AUTO
-if "%T_SEL%"=="2" (set "TORCH_IDX=https://download.pytorch.org/whl/cu132" & goto TORCH_CUDA)
-if "%T_SEL%"=="3" (set "TORCH_IDX=https://download.pytorch.org/whl/cu126" & goto TORCH_CUDA)
-if "%T_SEL%"=="4" (set "TORCH_IDX=https://download.pytorch.org/whl/cu121" & goto TORCH_CUDA)
-if "%T_SEL%"=="5" goto TORCH_CPU
+if "%T_SEL%"=="2" (set "TORCH_IDX=https://download.pytorch.org/whl/cu135" & goto TORCH_CUDA)
+if "%T_SEL%"=="3" (set "TORCH_IDX=https://download.pytorch.org/whl/cu132" & goto TORCH_CUDA)
+if "%T_SEL%"=="4" (set "TORCH_IDX=https://download.pytorch.org/whl/cu126" & goto TORCH_CUDA)
+if "%T_SEL%"=="5" (set "TORCH_IDX=https://download.pytorch.org/whl/cu121" & goto TORCH_CUDA)
+if "%T_SEL%"=="6" goto TORCH_CPU
 echo [错误] 无效的选项！
 ping -n 2 127.0.0.1 >nul
 goto TORCH_INSTALL
@@ -357,7 +359,7 @@ goto TORCH_INSTALL
 :TORCH_AUTO
 where /q nvidia-smi
 if %errorlevel% == 0 (
-    set "TORCH_IDX=https://download.pytorch.org/whl/cu132"
+    set "TORCH_IDX=https://download.pytorch.org/whl/cu135"
     goto TORCH_CUDA
 ) else (
     goto TORCH_CPU

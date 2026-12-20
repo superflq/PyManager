@@ -1,5 +1,5 @@
 ﻿# ==================================================================
-#  PyStation.ps1 v2.0.8 - Python 库在线/离线一体化管理工具
+#  PyStation.ps1 v2.0.9 - Python 库在线/离线一体化管理工具
 #  全功能转写自 PyStation.bat v1.6.0 (cmd -> PowerShell), 中文界面
 #  功能等价项:
 #    - pip.ini 镜像源管理（查看/切换/恢复/自定义）
@@ -19,7 +19,7 @@ param(
 )
 
 $script:ErrorActionPreference = 'Stop'
-try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.8 - Python 库在线/离线一体化管理工具' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.9 - Python 库在线/离线一体化管理工具' } catch { }
 
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
@@ -579,18 +579,19 @@ function Start-TorchInstall {
     Write-Host '                 [PyTorch 安装] 独立模块'
     Write-Host '=========================================================='
     $nvidia = Get-Command 'nvidia-smi' -ErrorAction SilentlyContinue
-    if ($nvidia) { $gpuInfo = '检测到 NVIDIA GPU'; $suggest = 'cu132' }
+    if ($nvidia) { $gpuInfo = '检测到 NVIDIA GPU'; $suggest = 'cu135' }
     else         { $gpuInfo = '未检测到 NVIDIA GPU'; $suggest = 'CPU' }
     Write-Host " [GPU 检测] $gpuInfo  ->  推荐版本: $suggest"
     Write-Host '----------------------------------------------------------'
     Write-Host ' 说明: CUDA 版本需使用 PyTorch 官方源下载'
     Write-Host '       (国内镜像不含 CUDA 版 wheel 包), CPU 版可走镜像源。'
     Write-Host '----------------------------------------------------------'
-    Write-Host '   1. 自动检测安装 (直接回车) : GPU -> CUDA 13.2 / 无 GPU -> CPU'
-    Write-Host '   2. CUDA 13.2   (cu132)'
-    Write-Host '   3. CUDA 12.6   (cu126)'
-    Write-Host '   4. CUDA 12.1   (cu121)'
-    Write-Host '   5. CPU 版本    (可选择镜像源加速)'
+    Write-Host '   1. 自动检测安装 (直接回车) : GPU -> CUDA 13.5 / 无 GPU -> CPU'
+    Write-Host '   2. CUDA 13.5   (cu135)'
+    Write-Host '   3. CUDA 13.2   (cu132)'
+    Write-Host '   4. CUDA 12.6   (cu126)'
+    Write-Host '   5. CUDA 12.1   (cu121)'
+    Write-Host '   6. CPU 版本    (可选择镜像源加速)'
     Write-Host '   0. 返回上级菜单'
     Write-Host '=========================================================='
     while ($true) {
@@ -598,11 +599,12 @@ function Start-TorchInstall {
         if ($null -eq $sel) { return }
         if ($sel -eq '') { $sel = '1' }
         if ($sel -eq '0') { Show-OnlineMenu; return }
-        if ($sel -eq '1') { if ($nvidia) { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu132' } else { Invoke-TorchCpu } ; return }
-        if ($sel -eq '2') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu132'; return }
-        if ($sel -eq '3') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu126'; return }
-        if ($sel -eq '4') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu121'; return }
-        if ($sel -eq '5') { Invoke-TorchCpu; return }
+        if ($sel -eq '1') { if ($nvidia) { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu135' } else { Invoke-TorchCpu } ; return }
+        if ($sel -eq '2') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu135'; return }
+        if ($sel -eq '3') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu132'; return }
+        if ($sel -eq '4') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu126'; return }
+        if ($sel -eq '5') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu121'; return }
+        if ($sel -eq '6') { Invoke-TorchCpu; return }
         Write-Host '[错误] 无效的选项！' -ForegroundColor Red
     }
 }
@@ -1096,7 +1098,7 @@ function Show-OnlineMenu {
 function Show-MainMenu {
     Invoke-ClearScreen
     Write-Host '=========================================================='
-    Write-Host '        PyStation v2.0.8 - Python 库一体化管理工作站'
+    Write-Host '        PyStation v2.0.9 - Python 库一体化管理工作站'
     Write-Host '=========================================================='
     Write-Host ' [环境信息]'
     Write-Host "  Python  : $script:PyDesc"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  PyStation.sh v1.3.5 - Python 库在线/离线一体化管理工具 (Linux 版)
+#  PyStation.sh v1.3.6 - Python 库在线/离线一体化管理工具 (Linux 版)
 #  平台: Debian 12 + pyenv (兼容其他系统 Python 管理)
 #  移植自: PyStation.bat v1.2.0 (Windows)
 #  功能: 配置源管理 | 在线安装(依赖/单库/PyTorch/升级pip/临时源)
@@ -13,7 +13,7 @@
 #        若从 Windows 拷贝, 先执行: sed -i 's/\r$//' PyStation.sh
 # ============================================================
 
-VERSION="1.3.5"
+VERSION="1.3.6"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -440,7 +440,7 @@ torch_install() {
     echo "                 [PyTorch 安装] 独立模块"
     echo "=========================================================="
     if gpu_detect; then
-        GPU_INFO="检测到 NVIDIA GPU"; GPU_SUGGEST="cu132"
+        GPU_INFO="检测到 NVIDIA GPU"; GPU_SUGGEST="cu135"
     else
         GPU_INFO="未检测到 NVIDIA GPU"; GPU_SUGGEST="CPU"
     fi
@@ -451,11 +451,12 @@ torch_install() {
     echo "       Linux 下 CUDA 版依赖驱动与 CUDA 运行时兼容性, 请确认"
     echo "       服务器 nvidia-smi 显示的驱动支持的 CUDA 上限。"
     echo "----------------------------------------------------------"
-    echo "   1. 自动检测安装 (直接回车) : GPU -> CUDA 13.2 / 无 GPU -> CPU"
-    echo "   2. CUDA 13.2   (cu132)"
-    echo "   3. CUDA 12.6   (cu126)"
-    echo "   4. CUDA 12.1   (cu121)"
-    echo "   5. CPU 版本    (可选择镜像源加速)"
+    echo "   1. 自动检测安装 (直接回车) : GPU -> CUDA 13.5 / 无 GPU -> CPU"
+    echo "   2. CUDA 13.5   (cu135)"
+    echo "   3. CUDA 13.2   (cu132)"
+    echo "   4. CUDA 12.6   (cu126)"
+    echo "   5. CUDA 12.1   (cu121)"
+    echo "   6. CPU 版本    (可选择镜像源加速)"
     echo "   0. 返回上级菜单"
     echo "=========================================================="
     ask "请输入选项编号 (直接回车=1): " T_SEL
@@ -464,16 +465,17 @@ torch_install() {
         0) return ;;
         1)
             if gpu_detect; then
-                TORCH_IDX="https://download.pytorch.org/whl/cu132"
+                TORCH_IDX="https://download.pytorch.org/whl/cu135"
                 torch_cuda
             else
                 torch_cpu
             fi
             ;;
-        2) TORCH_IDX="https://download.pytorch.org/whl/cu132"; torch_cuda ;;
-        3) TORCH_IDX="https://download.pytorch.org/whl/cu126"; torch_cuda ;;
-        4) TORCH_IDX="https://download.pytorch.org/whl/cu121"; torch_cuda ;;
-        5) torch_cpu ;;
+        2) TORCH_IDX="https://download.pytorch.org/whl/cu135"; torch_cuda ;;
+        3) TORCH_IDX="https://download.pytorch.org/whl/cu132"; torch_cuda ;;
+        4) TORCH_IDX="https://download.pytorch.org/whl/cu126"; torch_cuda ;;
+        5) TORCH_IDX="https://download.pytorch.org/whl/cu121"; torch_cuda ;;
+        6) torch_cpu ;;
         *) err_wait "无效的选项！" ;;
     esac
 }

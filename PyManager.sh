@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 脚本名称: PyManager.sh
-# 版本:     v3.2.3
+# 版本:     v3.2.5
 # 由 ... 融合: PyVersions_pyenv.sh v1.9.2 (解释器管理) + PyStation.sh v1.3.1 (库管理)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
 # 功能描述: Python 环境一体化管理工作站 ——
@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-VERSION="3.2.3"
+VERSION="3.2.5"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -381,6 +381,34 @@ cleanup_old_caches() {
     done
 }
 
+# 启动清理: 缓存目录内同版本存在多个构建日期时仅保留最新一个, 旧日期包直接删除
+cleanup_dup_caches() {
+    [ -d "$CACHE_DIR" ] || return 0
+    local f base ver
+    local -A best=()
+    for f in "$CACHE_DIR"/cpython-*-"${URL_ARCH}"-install_only.tar.gz; do
+        [ -f "$f" ] || continue
+        base=$(basename "$f")
+        [[ "$base" =~ ^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})- ]] || continue
+        ver="${BASH_REMATCH[1]}"
+        if [ -z "${best[$ver]:-}" ] || [ "${BASH_REMATCH[2]}" \> "${best[$ver]%%|*}" ]; then
+            best["$ver"]="${BASH_REMATCH[2]}|$f"
+        fi
+    done
+    for f in "$CACHE_DIR"/cpython-*-"${URL_ARCH}"-install_only.tar.gz; do
+        [ -f "$f" ] || continue
+        base=$(basename "$f")
+        [[ "$base" =~ ^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})- ]] || continue
+        ver="${BASH_REMATCH[1]}"
+        [ -n "${best[$ver]:-}" ] || continue
+        if [ "${best[$ver]#*|}" != "$f" ]; then
+            echo "启动清理: 删除同版本旧日期缓存包 $(basename "$f")"
+            rm -f "$f"
+        fi
+    done
+    return 0
+}
+
 # 收尾汇总与常用命令速查面板
 print_summary_and_cheatsheet() {
     local ver="$1"
@@ -550,6 +578,9 @@ deploy_flow() {
     USER_CONFIRMED_REINSTALL=0
     PROXY_READY=0   # 每次部署重新解析代理 (局域网代理可能在两次部署间上线/下线)
 
+    # 启动清理: 缓存目录内同版本旧日期包仅保留最新 (使罗列结果与磁盘一致, 获取新版本后历史包自动清除)
+    cleanup_dup_caches
+
     # 组装初始候选队列: 每项格式 "来源(local/online)|版本|ReleaseTag|文件名|路径或URL"
     if [ -n "${FORCED_LOCAL_QUEUE:-}" ]; then
         # 交互菜单指定编号: 强制使用某个本地缓存包
@@ -678,9 +709,21 @@ list_local_cache_menu() {
         base=$(basename "$f")
         if [[ "$base" =~ ^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})- ]]; then
             ver="${BASH_REMATCH[1]}"
-            [[ -n "${seen[$ver]:-}" ]] && continue
-            seen["$ver"]=1
-            lines="${lines}${ver}|${f}"$'\n'
+            # 同版本多构建日期仅保留日期最新者 (glob 按文件名升序, 首个未必最新)
+            if [ -z "${seen[$ver]:-}" ] || [ "${BASH_REMATCH[2]}" \> "${seen[$ver]%%|*}" ]; then
+                seen["$ver"]="${BASH_REMATCH[2]}|${f}"
+            fi
+        fi
+    done
+    for f in "$CACHE_DIR"/cpython-*-"${URL_ARCH}"-install_only.tar.gz; do
+        [ -f "$f" ] || continue
+        base=$(basename "$f")
+        if [[ "$base" =~ ^cpython-([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]{8})- ]]; then
+            ver="${BASH_REMATCH[1]}"
+            [ -n "${seen[$ver]:-}" ] || continue
+            if [ "${seen[$ver]#*|}" = "$f" ]; then
+                lines="${lines}${ver}|${f}"$'\n'
+            fi
         fi
     done
     [ -n "$lines" ] || return 0
@@ -717,6 +760,7 @@ uninstall_version() {
 
 # 部署入口 (交互): 统一输入语义 编号=强制本地包 | o [版本]=强制在线 | 版本号=智能部署 | 回车=默认
 deploy_interactive() {
+    cleanup_dup_caches
     list_local_cache_menu
     echo ""
     echo "=================================================="
@@ -1076,7 +1120,7 @@ torch_install() {
     echo "                 [PyTorch 安装] 独立模块"
     echo "=========================================================="
     if gpu_detect; then
-        GPU_INFO="检测到 NVIDIA GPU"; GPU_SUGGEST="cu132"
+        GPU_INFO="检测到 NVIDIA GPU"; GPU_SUGGEST="cu135"
     else
         GPU_INFO="未检测到 NVIDIA GPU"; GPU_SUGGEST="CPU"
     fi
@@ -1087,11 +1131,12 @@ torch_install() {
     echo "       Linux 下 CUDA 版依赖驱动与 CUDA 运行时兼容性, 请确认"
     echo "       服务器 nvidia-smi 显示的驱动支持的 CUDA 上限。"
     echo "----------------------------------------------------------"
-    echo "   1. 自动检测安装 (直接回车) : GPU -> CUDA 13.2 / 无 GPU -> CPU"
-    echo "   2. CUDA 13.2   (cu132)"
-    echo "   3. CUDA 12.6   (cu126)"
-    echo "   4. CUDA 12.1   (cu121)"
-    echo "   5. CPU 版本    (可选择镜像源加速)"
+    echo "   1. 自动检测安装 (直接回车) : GPU -> CUDA 13.5 / 无 GPU -> CPU"
+    echo "   2. CUDA 13.5   (cu135)"
+    echo "   3. CUDA 13.2   (cu132)"
+    echo "   4. CUDA 12.6   (cu126)"
+    echo "   5. CUDA 12.1   (cu121)"
+    echo "   6. CPU 版本    (可选择镜像源加速)"
     echo "   0. 返回上级菜单"
     echo "=========================================================="
     ask "请输入选项编号 (直接回车=1): " T_SEL
@@ -1100,16 +1145,17 @@ torch_install() {
         0) return ;;
         1)
             if gpu_detect; then
-                TORCH_IDX="https://download.pytorch.org/whl/cu132"
+                TORCH_IDX="https://download.pytorch.org/whl/cu135"
                 torch_cuda
             else
                 torch_cpu
             fi
             ;;
-        2) TORCH_IDX="https://download.pytorch.org/whl/cu132"; torch_cuda ;;
-        3) TORCH_IDX="https://download.pytorch.org/whl/cu126"; torch_cuda ;;
-        4) TORCH_IDX="https://download.pytorch.org/whl/cu121"; torch_cuda ;;
-        5) torch_cpu ;;
+        2) TORCH_IDX="https://download.pytorch.org/whl/cu135"; torch_cuda ;;
+        3) TORCH_IDX="https://download.pytorch.org/whl/cu132"; torch_cuda ;;
+        4) TORCH_IDX="https://download.pytorch.org/whl/cu126"; torch_cuda ;;
+        5) TORCH_IDX="https://download.pytorch.org/whl/cu121"; torch_cuda ;;
+        6) torch_cpu ;;
         *) err_wait "无效的选项！" ;;
     esac
 }
