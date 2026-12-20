@@ -1,5 +1,5 @@
 ﻿# =========================================================
-#  PyManager  v3.2.5
+#  PyManager  v3.2.6
 #  Python 环境一体化管理工作站 (解释器管理 + 库管理)
 #  由 PyVersions.ps1 v1.10.0 与 PyStation.ps1 v2.0.5 融合而来
 #  下载源: astral-sh/python-build-standalone (持续更新)
@@ -111,7 +111,7 @@ $TarExe      = Join-Path $env:SystemRoot "System32\tar.exe"
 
 
 
-try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.2.5 - Python 环境一体化管理工作站' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.2.6 - Python 环境一体化管理工作站' } catch { }
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
 # ----------------------- 启动参数解析 (兼容 PyVersions 与 PyStation 两种语义) -----------------------
@@ -2933,20 +2933,36 @@ function Start-SingleInstall {
 }
 
 # ======================= 在线 3: PyTorch 安装 (独立模块) =======================
+# 从 PyTorch 官方 wheel 索引获取最新 CUDA 版本标签 (如 cu136), 失败返回空串
+function Get-LatestCudaTag {
+    try {
+        $resp = Invoke-WebRequest -Uri 'https://download.pytorch.org/whl/' -UseBasicParsing -TimeoutSec 8
+        $nums = @([regex]::Matches($resp.Content, '"cu(\d+)/"') | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique)
+        if ($nums.Count -gt 0) { return 'cu' + $nums[-1] }
+    } catch { }
+    return ''
+}
+
 function Start-TorchInstall {
     Invoke-ClearScreen
     Write-Host '=========================================================='
     Write-Host '                 [PyTorch 安装] 独立模块'
     Write-Host '=========================================================='
     $nvidia = Get-Command 'nvidia-smi' -ErrorAction SilentlyContinue
-    if ($nvidia) { $gpuInfo = '检测到 NVIDIA GPU'; $suggest = 'cu135' }
+    $latestTag = 'cu135'
+    $latestNote = ' (官网获取失败, 已回退)'
+    if ($nvidia) {
+        $t = Get-LatestCudaTag
+        if ($t) { $latestTag = $t; $latestNote = ' (官网实时获取)' }
+        $gpuInfo = '检测到 NVIDIA GPU'; $suggest = "$latestTag$latestNote"
+    }
     else         { $gpuInfo = '未检测到 NVIDIA GPU'; $suggest = 'CPU' }
     Write-Host " [GPU 检测] $gpuInfo  ->  推荐版本: $suggest"
     Write-Host '----------------------------------------------------------'
     Write-Host ' 说明: CUDA 版本需使用 PyTorch 官方源下载'
     Write-Host '       (国内镜像不含 CUDA 版 wheel 包), CPU 版可走镜像源。'
     Write-Host '----------------------------------------------------------'
-    Write-Host '   1. 自动检测安装 (直接回车) : GPU -> CUDA 13.5 / 无 GPU -> CPU'
+    Write-Host '   1. 自动检测安装 (直接回车) : GPU -> 官网最新 CUDA / 无 GPU -> CPU'
     Write-Host '   2. CUDA 13.5   (cu135)'
     Write-Host '   3. CUDA 13.2   (cu132)'
     Write-Host '   4. CUDA 12.6   (cu126)'
@@ -2959,7 +2975,7 @@ function Start-TorchInstall {
         if ($null -eq $sel) { return }
         if ($sel -eq '') { $sel = '1' }
         if ($sel -eq '0') { Show-OnlineMenu; return }
-        if ($sel -eq '1') { if ($nvidia) { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu135' } else { Invoke-TorchCpu } ; return }
+        if ($sel -eq '1') { if ($nvidia) { Invoke-TorchCuda "https://download.pytorch.org/whl/$latestTag" } else { Invoke-TorchCpu } ; return }
         if ($sel -eq '2') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu135'; return }
         if ($sel -eq '3') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu132'; return }
         if ($sel -eq '4') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu126'; return }
@@ -3569,7 +3585,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "    PyManager  " -ForegroundColor Cyan -NoNewline
-    Write-Host "v3.2.5" -ForegroundColor Yellow
+    Write-Host "v3.2.6" -ForegroundColor Yellow
     Write-Host "    Python 环境一体化管理工作站 (解释器 + 库)" -ForegroundColor DarkGray
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "  当前权限: " -NoNewline
