@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 # 脚本名称: PyVersions_pyenv.sh
-# 版本:     v1.9.3 (定稿) (与 PyVersions.ps1 同步演进)
+# 版本:     v1.9.5 (定稿) (与 PyVersions.ps1 同步演进)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64 / i686)
 # 功能描述: 免编译一键安装指定版本 Python —— 使用 python-build-standalone
 #           官方预编译包(含 SHA256 完整性校验与标准库/pip 健康自检), 由 pyenv 统一管理,
@@ -681,6 +681,12 @@ EOF
     cleanup_old_caches "$FINAL_VERSION" "$FINAL_CACHE_FILE"
 
     print_summary_and_cheatsheet "$FINAL_VERSION" "Python $FINAL_VERSION 部署完成！"
+
+    # 交互终端下暂停, 确保完成信息与 pyenv 命令速查可见 (auto/参数模式 exit 后信息自然停留)
+    if [ -t 0 ]; then
+        echo ""
+        read -r -p "按回车键返回..." _w
+    fi
     return 0
 }
 

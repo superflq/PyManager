@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 脚本名称: PyManager.sh
-# 版本:     v3.2.7
+# 版本:     v3.2.8
 # 由 ... 融合: PyVersions_pyenv.sh v1.9.2 (解释器管理) + PyStation.sh v1.3.1 (库管理)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
 # 功能描述: Python 环境一体化管理工作站 ——
@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-VERSION="3.2.7"
+VERSION="3.2.8"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -691,6 +691,12 @@ EOF
     cleanup_old_caches "$FINAL_VERSION" "$FINAL_CACHE_FILE"
 
     print_summary_and_cheatsheet "$FINAL_VERSION" "Python $FINAL_VERSION 部署完成！"
+
+    # 交互终端下暂停, 确保完成信息与 pyenv 命令速查可见 (auto/参数模式 exit 后信息自然停留)
+    if [ -t 0 ]; then
+        echo ""
+        read -r -p "按回车键返回..." _w
+    fi
     return 0
 }
 

@@ -6,7 +6,7 @@
 
 ```
   ======================================================
-    PyManager  v3.2.7
+    PyManager  v3.2.8
     Python 环境一体化管理工作站 (解释器 + 库)
   ======================================================
   Privilege : Administrator (writes system registry / system PATH)
@@ -124,7 +124,7 @@ Lightweight: interpreters only.
 | File | Platform | Version |
 |---|---|---|
 | `PyVersions.ps1` | Windows PowerShell 5.1+ | v1.10.1 |
-| `PyVersions_pyenv.sh` | Linux (pyenv-managed) | v1.9.3 |
+| `PyVersions_pyenv.sh` | Linux (pyenv-managed) | v1.9.5 |
 
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File PyVersions.ps1            # menu
