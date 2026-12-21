@@ -1,5 +1,5 @@
 ﻿# ==================================================================
-#  PyStation.ps1 v2.0.10 - Python 库在线/离线一体化管理工具
+#  PyStation.ps1 v2.0.11 - Python 库在线/离线一体化管理工具
 #  全功能转写自 PyStation.bat v1.6.0 (cmd -> PowerShell), 中文界面
 #  功能等价项:
 #    - pip.ini 镜像源管理（查看/切换/恢复/自定义）
@@ -19,7 +19,7 @@ param(
 )
 
 $script:ErrorActionPreference = 'Stop'
-try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.10 - Python 库在线/离线一体化管理工具' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.11 - Python 库在线/离线一体化管理工具' } catch { }
 
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
@@ -607,7 +607,8 @@ function Start-TorchInstall {
     Write-Host '   3. CUDA 13.2   (cu132)'
     Write-Host '   4. CUDA 12.6   (cu126)'
     Write-Host '   5. CUDA 12.1   (cu121)'
-    Write-Host '   6. CPU 版本    (可选择镜像源加速)'
+    Write-Host '   6. 自定义 CUDA 版本 (输入如 cu130 / 130, 自动验证存在性)'
+    Write-Host '   7. CPU 版本    (可选择镜像源加速)'
     Write-Host '   0. 返回上级菜单'
     Write-Host '=========================================================='
     while ($true) {
@@ -620,7 +621,27 @@ function Start-TorchInstall {
         if ($sel -eq '3') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu132'; return }
         if ($sel -eq '4') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu126'; return }
         if ($sel -eq '5') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu121'; return }
-        if ($sel -eq '6') { Invoke-TorchCpu; return }
+        if ($sel -eq '6') {
+            $cus = Read-Input '请输入 CUDA 版本号 (如 cu130 或 130)'
+            if ($null -eq $cus) { return }
+            if ($cus.Length -ge 2 -and $cus.Substring(0, 2).ToLower() -eq 'cu') { $cus = $cus.Substring(2) }
+            if ($cus -notmatch '^\d+$') {
+                Write-Host '[错误] 无效的 CUDA 版本号 (示例: cu130 或 130)！' -ForegroundColor Red
+                Wait-Pause; Start-TorchInstall; return
+            }
+            try {
+                $code = [int](Invoke-WebRequest -Uri "https://download.pytorch.org/whl/cu$cus/" -UseBasicParsing -TimeoutSec 8 -Method Head).StatusCode
+            } catch {
+                $code = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+            }
+            if ($code -eq 403 -or $code -eq 404) {
+                Write-Host "[错误] CUDA 版本 cu$cus 在官方索引不存在 ($code)！" -ForegroundColor Red
+                Wait-Pause; Start-TorchInstall; return
+            }
+            if ($code -ne 200) { Write-Host "[警告] 无法在线验证 cu$cus 存在性 (网络受限), 按输入继续..." -ForegroundColor Yellow }
+            Invoke-TorchCuda "https://download.pytorch.org/whl/cu$cus"; return
+        }
+        if ($sel -eq '7') { Invoke-TorchCpu; return }
         Write-Host '[错误] 无效的选项！' -ForegroundColor Red
     }
 }
@@ -1114,7 +1135,7 @@ function Show-OnlineMenu {
 function Show-MainMenu {
     Invoke-ClearScreen
     Write-Host '=========================================================='
-    Write-Host '        PyStation v2.0.10 - Python 库一体化管理工作站'
+    Write-Host '        PyStation v2.0.11 - Python 库一体化管理工作站'
     Write-Host '=========================================================='
     Write-Host ' [环境信息]'
     Write-Host "  Python  : $script:PyDesc"

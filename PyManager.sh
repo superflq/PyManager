@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 脚本名称: PyManager.sh
-# 版本:     v3.2.6
+# 版本:     v3.2.7
 # 由 ... 融合: PyVersions_pyenv.sh v1.9.2 (解释器管理) + PyStation.sh v1.3.1 (库管理)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
 # 功能描述: Python 环境一体化管理工作站 ——
@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-VERSION="3.2.6"
+VERSION="3.2.7"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -1156,7 +1156,8 @@ torch_install() {
     echo "   3. CUDA 13.2   (cu132)"
     echo "   4. CUDA 12.6   (cu126)"
     echo "   5. CUDA 12.1   (cu121)"
-    echo "   6. CPU 版本    (可选择镜像源加速)"
+    echo "   6. 自定义 CUDA 版本 (输入如 cu130 / 130, 自动验证存在性)"
+    echo "   7. CPU 版本    (可选择镜像源加速)"
     echo "   0. 返回上级菜单"
     echo "=========================================================="
     ask "请输入选项编号 (直接回车=1): " T_SEL
@@ -1175,7 +1176,32 @@ torch_install() {
         3) TORCH_IDX="https://download.pytorch.org/whl/cu132"; torch_cuda ;;
         4) TORCH_IDX="https://download.pytorch.org/whl/cu126"; torch_cuda ;;
         5) TORCH_IDX="https://download.pytorch.org/whl/cu121"; torch_cuda ;;
-        6) torch_cpu ;;
+        6)
+            ask "请输入 CUDA 版本号 (如 cu130 或 130): " T_CUS
+            T_CUS="${T_CUS#cu}"; T_CUS="${T_CUS#CU}"
+            case "$T_CUS" in
+                ''|*[!0-9]*)
+                    err_wait "无效的 CUDA 版本号: $T_CUS (示例: cu130 或 130)"
+                    torch_install
+                    ;;
+                *)
+                    T_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "https://download.pytorch.org/whl/cu$T_CUS/" 2>/dev/null)
+                    case "$T_CODE" in
+                        200) TORCH_IDX="https://download.pytorch.org/whl/cu$T_CUS"; torch_cuda ;;
+                        403|404)
+                            err_wait "CUDA 版本 cu$T_CUS 在官方索引不存在 ($T_CODE)"
+                            torch_install
+                            ;;
+                        *)
+                            echo "[警告] 无法在线验证 cu$T_CUS 存在性 (网络受限), 按输入继续..."
+                            TORCH_IDX="https://download.pytorch.org/whl/cu$T_CUS"
+                            torch_cuda
+                            ;;
+                    esac
+                    ;;
+            esac
+            ;;
+        7) torch_cpu ;;
         *) err_wait "无效的选项！" ;;
     esac
 }

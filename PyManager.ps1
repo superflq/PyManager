@@ -1,5 +1,5 @@
 ﻿# =========================================================
-#  PyManager  v3.2.6
+#  PyManager  v3.2.7
 #  Python 环境一体化管理工作站 (解释器管理 + 库管理)
 #  由 PyVersions.ps1 v1.10.0 与 PyStation.ps1 v2.0.5 融合而来
 #  下载源: astral-sh/python-build-standalone (持续更新)
@@ -111,7 +111,7 @@ $TarExe      = Join-Path $env:SystemRoot "System32\tar.exe"
 
 
 
-try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.2.6 - Python 环境一体化管理工作站' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.2.7 - Python 环境一体化管理工作站' } catch { }
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
 # ----------------------- 启动参数解析 (兼容 PyVersions 与 PyStation 两种语义) -----------------------
@@ -2967,7 +2967,8 @@ function Start-TorchInstall {
     Write-Host '   3. CUDA 13.2   (cu132)'
     Write-Host '   4. CUDA 12.6   (cu126)'
     Write-Host '   5. CUDA 12.1   (cu121)'
-    Write-Host '   6. CPU 版本    (可选择镜像源加速)'
+    Write-Host '   6. 自定义 CUDA 版本 (输入如 cu130 / 130, 自动验证存在性)'
+    Write-Host '   7. CPU 版本    (可选择镜像源加速)'
     Write-Host '   0. 返回上级菜单'
     Write-Host '=========================================================='
     while ($true) {
@@ -2980,7 +2981,27 @@ function Start-TorchInstall {
         if ($sel -eq '3') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu132'; return }
         if ($sel -eq '4') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu126'; return }
         if ($sel -eq '5') { Invoke-TorchCuda 'https://download.pytorch.org/whl/cu121'; return }
-        if ($sel -eq '6') { Invoke-TorchCpu; return }
+        if ($sel -eq '6') {
+            $cus = Read-Input '请输入 CUDA 版本号 (如 cu130 或 130)'
+            if ($null -eq $cus) { return }
+            if ($cus.Length -ge 2 -and $cus.Substring(0, 2).ToLower() -eq 'cu') { $cus = $cus.Substring(2) }
+            if ($cus -notmatch '^\d+$') {
+                Write-Host '[错误] 无效的 CUDA 版本号 (示例: cu130 或 130)！' -ForegroundColor Red
+                Wait-Pause; Start-TorchInstall; return
+            }
+            try {
+                $code = [int](Invoke-WebRequest -Uri "https://download.pytorch.org/whl/cu$cus/" -UseBasicParsing -TimeoutSec 8 -Method Head).StatusCode
+            } catch {
+                $code = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+            }
+            if ($code -eq 403 -or $code -eq 404) {
+                Write-Host "[错误] CUDA 版本 cu$cus 在官方索引不存在 ($code)！" -ForegroundColor Red
+                Wait-Pause; Start-TorchInstall; return
+            }
+            if ($code -ne 200) { Write-Host "[警告] 无法在线验证 cu$cus 存在性 (网络受限), 按输入继续..." -ForegroundColor Yellow }
+            Invoke-TorchCuda "https://download.pytorch.org/whl/cu$cus"; return
+        }
+        if ($sel -eq '7') { Invoke-TorchCpu; return }
         Write-Host '[错误] 无效的选项！' -ForegroundColor Red
     }
 }
@@ -3585,7 +3606,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "    PyManager  " -ForegroundColor Cyan -NoNewline
-    Write-Host "v3.2.6" -ForegroundColor Yellow
+    Write-Host "v3.2.7" -ForegroundColor Yellow
     Write-Host "    Python 环境一体化管理工作站 (解释器 + 库)" -ForegroundColor DarkGray
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "  当前权限: " -NoNewline
