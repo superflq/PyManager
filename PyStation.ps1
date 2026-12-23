@@ -1,5 +1,5 @@
 ﻿# ==================================================================
-#  PyStation.ps1 v2.0.11 - Python 库在线/离线一体化管理工具
+#  PyStation.ps1 v2.1.0 - Python 库在线/离线一体化管理工具
 #  全功能转写自 PyStation.bat v1.6.0 (cmd -> PowerShell), 中文界面
 #  功能等价项:
 #    - pip.ini 镜像源管理（查看/切换/恢复/自定义）
@@ -19,7 +19,7 @@ param(
 )
 
 $script:ErrorActionPreference = 'Stop'
-try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.0.11 - Python 库在线/离线一体化管理工具' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.1.0 - Python 库在线/离线一体化管理工具' } catch { }
 
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
@@ -264,7 +264,12 @@ function Invoke-PipInstallReq([string[]]$offArgs, [string]$reqPath) {
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+        if ($script:UseUv) {
+            $uvArgs = Convert-ArgsForUv (@($offArgs) + @('-r', $reqPath))
+            $out = & uv pip install --python $script:Py @uvArgs 2>&1
+        } else {
+            $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+        }
     } finally {
         $ErrorActionPreference = $prevEap
     }
@@ -521,6 +526,8 @@ function Start-ReqInstall([bool]$fromDrag = $false) {
         Write-Host "   在线源 : $srcDesc"
         if ($srcArgs.Count -gt 0) { Write-Host "   参数   : $($srcArgs -join ' ')" }
     }
+    Pick-InstallEngine
+    Write-Host "   引擎   : $(if ($script:UseUv) { 'uv (加速)' } else { 'pip' })"
     Write-Host '----------------------------------------------------------'
     if ((Read-YesNo '确认开始安装' 'Y') -eq 'N') { Show-OnlineMenu; return }
 
@@ -544,6 +551,151 @@ function Start-ReqInstall([bool]$fromDrag = $false) {
     Show-OnlineMenu
 }
 
+
+# ======================= uv 加速引擎 (可选, 不影响 pip 既有流程) =======================
+# uv 不读取 pip.ini / PIP_INDEX_URL; PyStation 安装时以命令行参数透传当前镜像源
+
+$script:UseUv = $null   # $null=本会话未询问; $true=用 uv; $false=用 pip
+
+function Test-UvAvailable {
+    if (-not (Get-Command 'uv' -ErrorAction SilentlyContinue)) { return '' }
+    $v = (& uv --version) 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $v) { return '' }
+    return ($v -join ' ')
+}
+
+# pip 参数 -> uv 参数: 剔除 --timeout N (uv 不支持), 转为 UV_HTTP_TIMEOUT 环境变量
+function Convert-ArgsForUv([string[]]$srcArgs) {
+    $out = @(); $i = 0
+    while ($i -lt $srcArgs.Count) {
+        if ($srcArgs[$i] -eq '--timeout' -and $i + 1 -lt $srcArgs.Count) {
+            $env:UV_HTTP_TIMEOUT = $srcArgs[$i + 1]; $i += 2; continue
+        }
+        if ($srcArgs[$i] -like '--timeout=*') {
+            $env:UV_HTTP_TIMEOUT = $srcArgs[$i].Substring(10); $i += 1; continue
+        }
+        $out += $srcArgs[$i]; $i += 1
+    }
+    return , $out
+}
+
+# 引擎选择: uv 可用且本会话未询问时询问一次, 结果会话级记忆 (uv 不可用静默走 pip)
+function Pick-InstallEngine {
+    if ($null -ne $script:UseUv) { return }
+    $ver = Test-UvAvailable
+    if (-not $ver) { $script:UseUv = $false; return }
+    Write-Host ''
+    Write-Host " [uv] 检测到 uv 加速引擎: $ver" -ForegroundColor Cyan
+    Write-Host '      安装速度比 pip 快 10-100 倍, 镜像源自动透传 (uv 不读取 pip.ini)'
+    if ((Read-YesNo '本次安装是否使用 uv 引擎' 'N') -eq 'Y') { $script:UseUv = $true }
+    else { $script:UseUv = $false }
+}
+
+# 统一安装入口: 按引擎选择执行 uv pip install -p <解释器> 或 python -m pip install
+# 输出经 2>&1 捕获后 Write-Host 透传, 避免混入函数返回流污染退出码判断
+function Invoke-PipEngineInstall([string[]]$pipArgs) {
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        if ($script:UseUv) {
+            $uvArgs = Convert-ArgsForUv $pipArgs
+            $out = & uv pip install --python $script:Py @uvArgs 2>&1
+        } else {
+            $out = & $script:Py -m pip install @pipArgs 2>&1
+        }
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
+    $out | ForEach-Object { Write-Host $_ }
+    return $LASTEXITCODE
+}
+
+# ======================= [5] uv 工具链菜单 =======================
+function Invoke-UvMenu {
+    Invoke-ClearScreen
+    Write-Host '=========================================================='
+    Write-Host '                [uv 工具链] 包安装加速引擎'
+    Write-Host '=========================================================='
+    $ver = Test-UvAvailable
+    if ($ver) {
+        Write-Host " uv 状态  : $ver" -ForegroundColor Green
+    } else {
+        Write-Host ' uv 状态  : 未安装' -ForegroundColor Yellow
+        Write-Host '          : uv 由 Astral 以 Rust 实现, 单二进制约 30MB,'
+        Write-Host '            安装依赖比 pip 快 10-100 倍, 命令与 pip 兼容'
+    }
+    Write-Host '----------------------------------------------------------'
+    Write-Host '   1. 查看详情       : 版本 / 路径 / 缓存目录 / 托管 Python'
+    Write-Host '   2. 安装 uv        : 官方脚本一键安装 (用户级 PATH)'
+    Write-Host '   3. 升级 uv        : uv self update'
+    Write-Host '   0. 返回主菜单'
+    Write-Host '=========================================================='
+    while ($true) {
+        $sel = Read-Input '请输入选项编号'
+        if ($null -eq $sel -or $sel -eq '') { continue }
+        if ($sel -eq '0') { return }
+        if ($sel -eq '1') {
+            Write-Host ''
+            $ver = Test-UvAvailable
+            if ($ver) {
+                Write-Host " 版本     : $ver"
+                Write-Host " 路径     : $((Get-Command 'uv').Source)"
+                $cacheDir = (& uv cache dir) 2>$null
+                if ($cacheDir) { Write-Host " 缓存目录 : $cacheDir" }
+                $pyList = @(& uv python list --only-installed 2>$null) | Select-Object -First 5
+                if ($pyList) {
+                    Write-Host ' 托管 Py  :'
+                    $pyList | ForEach-Object { Write-Host "   $_" }
+                } else {
+                    Write-Host ' 托管 Py  : (无, uv 按需自动下载)'
+                }
+            } else {
+                Write-Host '[提示] uv 未安装, 请先使用选项 2 安装。' -ForegroundColor Yellow
+            }
+            Write-Host ''
+            Wait-Pause
+            Invoke-UvMenu; return
+        }
+        if ($sel -eq '2') {
+            Write-Host ''
+            Write-Host '[INFO] 通过官方脚本安装 uv (需要网络)...'
+            try {
+                $resp = Invoke-WebRequest -Uri 'https://astral.sh/uv/install.ps1' -UseBasicParsing -TimeoutSec 120
+                $file = Join-Path $env:TEMP 'uv_install.ps1'
+                [IO.File]::WriteAllText($file, $resp.Content)
+                & powershell -NoProfile -ExecutionPolicy Bypass -File $file
+                $localBin = Join-Path $env:USERPROFILE '.local\bin'
+                if (Test-Path (Join-Path $localBin 'uv.exe')) {
+                    $env:Path = "$localBin;$env:Path"
+                    Write-Host "[DONE] 安装完成! 已将 $localBin 加入本次会话 PATH。" -ForegroundColor Green
+                    Write-Host '       新开的终端如无法直接使用 uv, 请确认该目录在用户 PATH 中。'
+                } else {
+                    Write-Host '[WARN] 未见 uv.exe, 请检查上方安装日志。' -ForegroundColor Yellow
+                }
+            } catch {
+                Write-Host "[WARN] 安装失败: $($_.Exception.Message)" -ForegroundColor Yellow
+                Write-Host '       可参考 https://docs.astral.sh/uv/ 手动安装。'
+            }
+            Write-Host ''
+            Wait-Pause
+            Invoke-UvMenu; return
+        }
+        if ($sel -eq '3') {
+            Write-Host ''
+            if (Test-UvAvailable) {
+                & uv self update
+                if ($LASTEXITCODE -ne 0) { Write-Host '[WARN] 升级失败 (仅独立安装版支持 self update)。' -ForegroundColor Yellow }
+            } else {
+                Write-Host '[提示] uv 未安装, 请先使用选项 2 安装。' -ForegroundColor Yellow
+            }
+            Write-Host ''
+            Wait-Pause
+            Invoke-UvMenu; return
+        }
+        Write-Host '[错误] 无效的选项！' -ForegroundColor Red
+    }
+}
+
 # ======================= 在线 2: 单个库安装 =======================
 function Start-SingleInstall {
     Invoke-ClearScreen
@@ -555,17 +707,19 @@ function Start-SingleInstall {
     $pkg = Read-Input '请输入库名 (直接回车返回)'
     if ([string]::IsNullOrWhiteSpace($pkg)) { Show-OnlineMenu; return }
     $c = Choose-Source
+    Pick-InstallEngine
     Write-Host ''
     Write-Host '----------------------------------------------------------'
     Write-Host ' 安装计划:'
     Write-Host "   库     : $pkg"
     Write-Host "   源     : $($c.Desc)"
     if ($c.Args.Count -gt 0) { Write-Host "   参数   : $($c.Args -join ' ')" }
+    Write-Host "   引擎   : $(if ($script:UseUv) { 'uv (加速)' } else { 'pip' })"
     Write-Host '----------------------------------------------------------'
     if ((Read-YesNo '确认开始安装' 'Y') -eq 'N') { Start-SingleInstall; return }
     Write-Host ''
-    & $script:Py -m pip install $pkg @($c.Args)
-    if ($LASTEXITCODE -ne 0) { Write-Host '[WARN] 安装异常, 请检查上方报错信息。' -ForegroundColor Yellow }
+    $code = Invoke-PipEngineInstall (@($pkg) + @($c.Args))
+    if ($code -ne 0) { Write-Host '[WARN] 安装异常, 请检查上方报错信息。' -ForegroundColor Yellow }
     else { Write-Host '[DONE] 安装完成！可用 [环境诊断-查询指定库] 验证。' -ForegroundColor Green }
     Write-Host ''
     Wait-Pause
@@ -650,24 +804,26 @@ function Invoke-TorchCuda([string]$idx) {
     Write-Host ''
     Write-Host '[INFO] 即将安装 CUDA 版 torch/torchvision:'
     Write-Host "       索引源: $idx"
+    Pick-InstallEngine
     if ((Read-YesNo '确认开始安装' 'Y') -eq 'N') { Start-TorchInstall; return }
     Write-Host ''
-    & $script:Py -m pip install -U torch torchvision --index-url $idx
-    if ($LASTEXITCODE -ne 0) { Write-Host '[WARN] PyTorch (CUDA) 安装异常, 请检查上方报错信息。' -ForegroundColor Yellow }
+    $code = Invoke-PipEngineInstall @('-U', 'torch', 'torchvision', '--index-url', $idx)
+    if ($code -ne 0) { Write-Host '[WARN] PyTorch (CUDA) 安装异常, 请检查上方报错信息。' -ForegroundColor Yellow }
     else { Write-Host '[DONE] PyTorch (CUDA) 安装完成！' -ForegroundColor Green }
     Invoke-TorchVerify
 }
 
 function Invoke-TorchCpu {
     $c = Choose-Source
+    Pick-InstallEngine
     Write-Host ''
     Write-Host '[INFO] 即将安装 CPU 版 torch/torchvision:'
     Write-Host "       源: $($c.Desc)"
     if ($c.Args.Count -gt 0) { Write-Host "       参数: $($c.Args -join ' ')" }
     if ((Read-YesNo '确认开始安装' 'Y') -eq 'N') { Start-TorchInstall; return }
     Write-Host ''
-    & $script:Py -m pip install -U torch torchvision @($c.Args)
-    if ($LASTEXITCODE -ne 0) { Write-Host '[WARN] PyTorch (CPU) 安装异常, 请检查上方报错信息。' -ForegroundColor Yellow }
+    $code = Invoke-PipEngineInstall (@('-U', 'torch', 'torchvision') + @($c.Args))
+    if ($code -ne 0) { Write-Host '[WARN] PyTorch (CPU) 安装异常, 请检查上方报错信息。' -ForegroundColor Yellow }
     else { Write-Host '[DONE] PyTorch (CPU) 安装完成！' -ForegroundColor Green }
     Invoke-TorchVerify
 }
@@ -1106,6 +1262,9 @@ function Show-OnlineMenu {
     if ($script:TempSrcDesc) {
         Write-Host " 本次临时源: $($script:TempSrcDesc)  (在 [5] 设置, 仅本次运行生效)"
     }
+    $uvVer = Test-UvAvailable
+    if ($uvVer) { Write-Host " uv 引擎  : $uvVer  (安装时可选用加速)" -ForegroundColor DarkGray }
+    else { Write-Host ' uv 引擎  : 未安装 (主菜单 [5] 可安装, 包安装提速 10-100 倍)' -ForegroundColor DarkGray }
     Write-Host '----------------------------------------------------------'
     Write-Host '   1. 依赖安装       : Requirements 批量, 离线包优先+在线补齐'
     Write-Host '   2. 单个库安装     : 输入库名或 版本 规格'
@@ -1135,7 +1294,7 @@ function Show-OnlineMenu {
 function Show-MainMenu {
     Invoke-ClearScreen
     Write-Host '=========================================================='
-    Write-Host '        PyStation v2.0.11 - Python 库一体化管理工作站'
+    Write-Host '        PyStation v2.1.0 - Python 库一体化管理工作站'
     Write-Host '=========================================================='
     Write-Host ' [环境信息]'
     Write-Host "  Python  : $script:PyDesc"
@@ -1148,6 +1307,7 @@ function Show-MainMenu {
     Write-Host '   2. 在线安装   : 依赖安装 / 单库 / PyTorch / 升级 pip'
     Write-Host '   3. 离线部署   : 制作离线包 / 仓库管理 / auto 静默模式'
     Write-Host '   4. 环境诊断   : 库清单 / 查询 / 导出 requirements / 清缓存'
+    Write-Host '   5. uv 工具链  : 安装 / 升级 / 检测 uv, 包安装提速'
     Write-Host '   Q. 退出程序'
     Write-Host '=========================================================='
     while ($true) {
@@ -1159,6 +1319,7 @@ function Show-MainMenu {
         if ($sel -eq '2') { Show-OnlineMenu; return $false }
         if ($sel -eq '3') { Show-OfflineMenu; return $false }
         if ($sel -eq '4') { Show-DiagMenu; return $false }
+        if ($sel -eq '5') { Invoke-UvMenu; return $false }
         Write-Host '[错误] 无效的选项, 请重新输入！' -ForegroundColor Red
     }
 }

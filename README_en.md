@@ -139,8 +139,8 @@ Lightweight: packages only.
 
 | File | Platform | Version |
 |---|---|---|
-| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.0.11 |
-| `PyStation.sh` | Linux (Debian 12 + pyenv, other system Pythons compatible) | v1.3.8 |
+| `PyStation.ps1` | Windows PowerShell 5.1+ | v2.1.0 |
+| `PyStation.sh` | Linux (Debian 12 + pyenv, other system Pythons compatible) | v1.4.0 |
 | `PyStation.bat` | Windows CMD (double-click / drag & drop / auto silent) | v1.6.3 |
 
 Same capabilities as PyManager's [4]-[7] (mirrors / online install / offline deploy / diagnostics), with drag & drop for `requirements*.txt` and `python.exe`. `PyStation.bat` is a CMD edition for machines without PowerShell execution policy concerns (GBK encoded); `PyStation.bat auto` runs the silent offline deploy.
