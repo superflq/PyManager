@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  PyStation.sh v1.4.0 - Python 库在线/离线一体化管理工具 (Linux 版)
+#  PyStation.sh v1.4.1 - Python 库在线/离线一体化管理工具 (Linux 版)
 #  平台: Debian 12 + pyenv (兼容其他系统 Python 管理)
 #  移植自: PyStation.bat v1.2.0 (Windows)
 #  功能: 配置源管理 | 在线安装(依赖/单库/PyTorch/升级pip/临时源)
@@ -13,7 +13,7 @@
 #        若从 Windows 拷贝, 先执行: sed -i 's/\r$//' PyStation.sh
 # ============================================================
 
-VERSION="1.4.0"
+VERSION="1.4.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -490,7 +490,14 @@ run_pip_install() {
     if [ "$USE_UV" = "1" ]; then
         convert_args_for_uv "$@"
         uv pip install --python "$PY" ${UV_ARGS[@]+"${UV_ARGS[@]}"}
-        return $?
+        local _rc=$?
+        if [ "$_rc" -ne 0 ]; then
+            echo
+            echo "[警告] uv 引擎安装失败 (退出码 $_rc), 自动回退 pip 重试..."
+            "$PY" -m pip install "$@"
+            return $?
+        fi
+        return 0
     fi
     "$PY" -m pip install "$@"
 }

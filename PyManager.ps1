@@ -1,5 +1,5 @@
 ﻿# =========================================================
-#  PyManager  v3.3.0
+#  PyManager  v3.3.1
 #  Python 环境一体化管理工作站 (解释器管理 + 库管理)
 #  由 PyVersions.ps1 v1.10.0 与 PyStation.ps1 v2.0.5 融合而来
 #  下载源: astral-sh/python-build-standalone (持续更新)
@@ -111,7 +111,7 @@ $TarExe      = Join-Path $env:SystemRoot "System32\tar.exe"
 
 
 
-try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.3.0 - Python 环境一体化管理工作站' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyManager v3.3.1 - Python 环境一体化管理工作站' } catch { }
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
 # ----------------------- 启动参数解析 (兼容 PyVersions 与 PyStation 两种语义) -----------------------
@@ -2626,7 +2626,19 @@ function Invoke-PipInstallReq([string[]]$offArgs, [string]$reqPath) {
     try {
         if ($script:UseUv) {
             $uvArgs = Convert-ArgsForUv (@($offArgs) + @('-r', $reqPath))
-            $out = & uv pip install --python $script:Py @uvArgs 2>&1
+            $uvRc = 0
+            try {
+                $out = & uv pip install --python $script:Py @uvArgs 2>&1
+                $uvRc = $LASTEXITCODE
+            } catch {
+                $uvRc = 1
+                $out = @($_.Exception.Message)
+            }
+            if ($uvRc -ne 0) {
+                Write-Host ''
+                Write-Host "[WARN] uv 引擎安装失败 (退出码 $uvRc), 自动回退 pip 重试..." -ForegroundColor Yellow
+                $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+            }
         } else {
             $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
         }
@@ -2959,7 +2971,19 @@ function Invoke-PipEngineInstall([string[]]$pipArgs) {
     try {
         if ($script:UseUv) {
             $uvArgs = Convert-ArgsForUv $pipArgs
-            $out = & uv pip install --python $script:Py @uvArgs 2>&1
+            $uvRc = 0
+            try {
+                $out = & uv pip install --python $script:Py @uvArgs 2>&1
+                $uvRc = $LASTEXITCODE
+            } catch {
+                $uvRc = 1
+                $out = @($_.Exception.Message)
+            }
+            if ($uvRc -ne 0) {
+                Write-Host ''
+                Write-Host "[WARN] uv 引擎安装失败 (退出码 $uvRc), 自动回退 pip 重试..." -ForegroundColor Yellow
+                $out = & $script:Py -m pip install @pipArgs 2>&1
+            }
         } else {
             $out = & $script:Py -m pip install @pipArgs 2>&1
         }
@@ -3765,7 +3789,7 @@ function Show-MainMenu {
     Write-Host ""
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "    PyManager  " -ForegroundColor Cyan -NoNewline
-    Write-Host "v3.3.0" -ForegroundColor Yellow
+    Write-Host "v3.3.1" -ForegroundColor Yellow
     Write-Host "    Python 环境一体化管理工作站 (解释器 + 库)" -ForegroundColor DarkGray
     Write-Host "  ======================================================" -ForegroundColor Cyan
     Write-Host "  当前权限: " -NoNewline

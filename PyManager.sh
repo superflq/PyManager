@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 脚本名称: PyManager.sh
-# 版本:     v3.3.0
+# 版本:     v3.3.1
 # 由 ... 融合: PyVersions_pyenv.sh v1.9.2 (解释器管理) + PyStation.sh v1.3.1 (库管理)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
 # 功能描述: Python 环境一体化管理工作站 ——
@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-VERSION="3.3.0"
+VERSION="3.3.1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -1174,7 +1174,14 @@ run_pip_install() {
     if [ "$USE_UV" = "1" ]; then
         convert_args_for_uv "$@"
         uv pip install --python "$PY" ${UV_ARGS[@]+"${UV_ARGS[@]}"}
-        return $?
+        local _rc=$?
+        if [ "$_rc" -ne 0 ]; then
+            echo
+            echo "[警告] uv 引擎安装失败 (退出码 $_rc), 自动回退 pip 重试..."
+            "$PY" -m pip install "$@"
+            return $?
+        fi
+        return 0
     fi
     "$PY" -m pip install "$@"
 }

@@ -1,5 +1,5 @@
 ﻿# ==================================================================
-#  PyStation.ps1 v2.1.0 - Python 库在线/离线一体化管理工具
+#  PyStation.ps1 v2.1.1 - Python 库在线/离线一体化管理工具
 #  全功能转写自 PyStation.bat v1.6.0 (cmd -> PowerShell), 中文界面
 #  功能等价项:
 #    - pip.ini 镜像源管理（查看/切换/恢复/自定义）
@@ -19,7 +19,7 @@ param(
 )
 
 $script:ErrorActionPreference = 'Stop'
-try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.1.0 - Python 库在线/离线一体化管理工具' } catch { }
+try { $Host.UI.RawUI.WindowTitle = 'PyStation v2.1.1 - Python 库在线/离线一体化管理工具' } catch { }
 
 $script:ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 
@@ -266,7 +266,19 @@ function Invoke-PipInstallReq([string[]]$offArgs, [string]$reqPath) {
     try {
         if ($script:UseUv) {
             $uvArgs = Convert-ArgsForUv (@($offArgs) + @('-r', $reqPath))
-            $out = & uv pip install --python $script:Py @uvArgs 2>&1
+            $uvRc = 0
+            try {
+                $out = & uv pip install --python $script:Py @uvArgs 2>&1
+                $uvRc = $LASTEXITCODE
+            } catch {
+                $uvRc = 1
+                $out = @($_.Exception.Message)
+            }
+            if ($uvRc -ne 0) {
+                Write-Host ''
+                Write-Host "[WARN] uv 引擎安装失败 (退出码 $uvRc), 自动回退 pip 重试..." -ForegroundColor Yellow
+                $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
+            }
         } else {
             $out = & $script:Py -m pip install @offArgs -r $reqPath 2>&1
         }
@@ -599,7 +611,19 @@ function Invoke-PipEngineInstall([string[]]$pipArgs) {
     try {
         if ($script:UseUv) {
             $uvArgs = Convert-ArgsForUv $pipArgs
-            $out = & uv pip install --python $script:Py @uvArgs 2>&1
+            $uvRc = 0
+            try {
+                $out = & uv pip install --python $script:Py @uvArgs 2>&1
+                $uvRc = $LASTEXITCODE
+            } catch {
+                $uvRc = 1
+                $out = @($_.Exception.Message)
+            }
+            if ($uvRc -ne 0) {
+                Write-Host ''
+                Write-Host "[WARN] uv 引擎安装失败 (退出码 $uvRc), 自动回退 pip 重试..." -ForegroundColor Yellow
+                $out = & $script:Py -m pip install @pipArgs 2>&1
+            }
         } else {
             $out = & $script:Py -m pip install @pipArgs 2>&1
         }
@@ -1294,7 +1318,7 @@ function Show-OnlineMenu {
 function Show-MainMenu {
     Invoke-ClearScreen
     Write-Host '=========================================================='
-    Write-Host '        PyStation v2.1.0 - Python 库一体化管理工作站'
+    Write-Host '        PyStation v2.1.1 - Python 库一体化管理工作站'
     Write-Host '=========================================================='
     Write-Host ' [环境信息]'
     Write-Host "  Python  : $script:PyDesc"
