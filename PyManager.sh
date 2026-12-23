@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 脚本名称: PyManager.sh
-# 版本:     v3.2.8
+# 版本:     v3.3.0
 # 由 ... 融合: PyVersions_pyenv.sh v1.9.2 (解释器管理) + PyStation.sh v1.3.1 (库管理)
 # 适用系统: CentOS 7+, Debian 10+, Ubuntu 18.04+ (支持 x86_64 / aarch64)
 # 功能描述: Python 环境一体化管理工作站 ——
 #           [1-3] 解释器管理: python-build-standalone 预编译包免编译部署 (SHA256
 #                 校验 + 标准库/pip 健康自检 + 缺陷构建自动回退), pyenv 统一托管,
 #                 不修改系统全局默认 Python; 支持卸载与版本查看
-#           [4-7] 库管理: pip 镜像源管理 / 在线安装(依赖/单库/PyTorch/升级pip) /
+#           [4-8] 库管理: pip 镜像源管理 / 在线安装(依赖/单库/PyTorch/升级pip) /
 #                 离线部署(制作离线包/仓库管理/auto 静默) / 环境诊断
 # 使用方法: bash PyManager.sh                  # 交互终端: 主菜单; 非交互: 默认部署 3.12
 #           bash PyManager.sh 3.13             # 部署 3.13 系列上游最新
@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-VERSION="3.2.8"
+VERSION="3.3.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -922,6 +922,11 @@ menu_online() {
         if [ "${#TEMP_SRC_ARGS[@]}" -gt 0 ]; then
             echo " 本次临时源: $TEMP_SRC_DESC  (在 [5] 设置, 仅本次运行生效)"
         fi
+        if uv_available; then
+            echo " uv 引擎  : $(uv --version 2>/dev/null)  (安装时可选用加速)"
+        else
+            echo " uv 引擎  : 未安装 (主菜单 [8] 可安装, 包安装提速 10-100 倍)"
+        fi
         echo "----------------------------------------------------------"
         echo "   1. 依赖安装       : Requirements 批量, 离线包优先+在线补齐"
         echo "   2. 单个库安装     : 输入库名或 版本 规格"
@@ -1050,6 +1055,7 @@ req_install() {
         done
     fi
 
+    pick_engine
     if [ "$OFF_MODE" -ne 1 ]; then
         echo
         echo " 请选择本次安装使用的源:"
@@ -1064,6 +1070,7 @@ req_install() {
         [ "$OFF_MODE" = "3" ] && echo "   模式   : 锁定本地版本"
         echo "   在线源 : $SRC_DESC"
         [ "${#SRC_ARGS[@]}" -gt 0 ] && echo "   参数   : ${SRC_ARGS[*]}"
+        if [ "$USE_UV" = "1" ]; then echo "   引擎   : uv (加速)"; else echo "   引擎   : pip"; fi
         echo "----------------------------------------------------------"
     else
         echo
@@ -1071,6 +1078,7 @@ req_install() {
         echo " 安装计划:"
         echo "   清单   : $REQ_TARGET"
         echo "   本地包 : $PKG_DIR (纯离线, 不联网)"
+        if [ "$USE_UV" = "1" ]; then echo "   引擎   : uv (加速)"; else echo "   引擎   : pip"; fi
         echo "----------------------------------------------------------"
     fi
 
@@ -1092,22 +1100,155 @@ single_install() {
     ask "请输入库名 (直接回车返回): " PKGSPEC
     [ -z "$PKGSPEC" ] && return
     choose_src
+    pick_engine
     echo
     echo "----------------------------------------------------------"
     echo " 安装计划:"
     echo "   库     : $PKGSPEC"
     echo "   源     : $SRC_DESC"
     [ "${#SRC_ARGS[@]}" -gt 0 ] && echo "   参数   : ${SRC_ARGS[*]}"
+    if [ "$USE_UV" = "1" ]; then echo "   引擎   : uv (加速)"; else echo "   引擎   : pip"; fi
     echo "----------------------------------------------------------"
     ask "确认开始安装? (Y/N, 直接回车=Y): " CONFIRM
     case "$CONFIRM" in N|n) return ;; esac
     echo
-    if "$PY" -m pip install "$PKGSPEC" "${SRC_ARGS[@]}"; then
+    if run_pip_install "$PKGSPEC" "${SRC_ARGS[@]}"; then
         echo "[完成] 安装完成！可用 [环境诊断-查询指定库] 验证。"
     else
         echo "[警告] 安装异常，请检查上方报错信息。"
     fi
     pause
+}
+
+
+# ------------------------------------------------------------
+#  uv 加速引擎 (可选): uv 不读取 pip.conf, 镜像源经参数透传
+# ------------------------------------------------------------
+USE_UV=""        # ""=本会话未询问; 1=用 uv; 0=用 pip
+
+uv_available() {
+    command -v uv >/dev/null 2>&1 || return 1
+    uv --version >/dev/null 2>&1
+}
+
+# 引擎选择: uv 可用且本会话未询问时询问一次, 结果会话级记忆 (uv 不可用静默走 pip)
+pick_engine() {
+    [ -n "$USE_UV" ] && return 0
+    if ! uv_available; then
+        USE_UV=0
+        return 0
+    fi
+    echo
+    echo " [uv] 检测到 uv 加速引擎: $(uv --version 2>/dev/null)"
+    echo "      安装速度比 pip 快 10-100 倍, 镜像源自动透传 (uv 不读取 pip.conf)"
+    local ans
+    ask "本次安装是否使用 uv 引擎? (y/N, 直接回车=N): " ans
+    case "$ans" in
+        y|Y) USE_UV=1 ;;
+        *)   USE_UV=0 ;;
+    esac
+    return 0
+}
+
+# pip 参数 -> uv 参数: 剔除 --timeout N (uv 不支持), 转为 UV_HTTP_TIMEOUT 环境变量
+convert_args_for_uv() {
+    UV_ARGS=()
+    local a next_is_val=0
+    for a in "$@"; do
+        if [ "$next_is_val" -eq 1 ]; then
+            export UV_HTTP_TIMEOUT="$a"
+            next_is_val=0
+            continue
+        fi
+        case "$a" in
+            --timeout)   next_is_val=1 ;;
+            --timeout=*) export UV_HTTP_TIMEOUT="${a#--timeout=}" ;;
+            *)           UV_ARGS+=("$a") ;;
+        esac
+    done
+    return 0
+}
+
+# 统一安装入口: 按引擎选择执行 uv pip install -p <解释器> 或 python -m pip install
+run_pip_install() {
+    if [ "$USE_UV" = "1" ]; then
+        convert_args_for_uv "$@"
+        uv pip install --python "$PY" ${UV_ARGS[@]+"${UV_ARGS[@]}"}
+        return $?
+    fi
+    "$PY" -m pip install "$@"
+}
+
+# ------------------------------------------------------------
+#  [8] uv 工具链菜单: 安装 / 升级 / 检测
+# ------------------------------------------------------------
+menu_uv() {
+    while true; do
+        clear
+        echo "=========================================================="
+        echo "                [uv 工具链] 包安装加速引擎"
+        echo "=========================================================="
+        if uv_available; then
+            echo " uv 状态  : $(uv --version 2>/dev/null)"
+        else
+            echo " uv 状态  : 未安装"
+            echo "          : uv 由 Astral 以 Rust 实现, 单二进制约 30MB,"
+            echo "            安装依赖比 pip 快 10-100 倍, 命令与 pip 兼容"
+        fi
+        echo "----------------------------------------------------------"
+        echo "   1. 查看详情       : 版本 / 路径 / 缓存目录 / 托管 Python"
+        echo "   2. 安装 uv        : 官方脚本一键安装 (~/.local/bin)"
+        echo "   3. 升级 uv        : uv self update"
+        echo "   0. 返回主菜单"
+        echo "=========================================================="
+        ask "请输入选项编号: " CHOICE
+        case "$CHOICE" in
+            "") : ;;
+            0) return ;;
+            1)
+                echo
+                if uv_available; then
+                    echo " 版本     : $(uv --version 2>/dev/null)"
+                    echo " 路径     : $(command -v uv)"
+                    echo " 缓存目录 : $(uv cache dir 2>/dev/null || echo '未知')"
+                    local pylist
+                    pylist="$(uv python list --only-installed 2>/dev/null | head -5)"
+                    if [ -n "$pylist" ]; then
+                        echo " 托管 Py  :"
+                        echo "$pylist" | sed 's/^/   /'
+                    else
+                        echo " 托管 Py  : (无, uv 按需自动下载)"
+                    fi
+                else
+                    echo "[提示] uv 未安装, 请先使用选项 2 安装。"
+                fi
+                pause
+                ;;
+            2)
+                echo
+                echo "[信息] 通过官方脚本安装 uv (需要网络)..."
+                if curl -LsSf https://astral.sh/uv/install.sh | sh; then
+                    [ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
+                    echo "[完成] 安装完成! 已将 $HOME/.local/bin 加入本次会话 PATH。"
+                    echo "       新开的终端如无法直接使用 uv, 请确认该目录在 PATH 中。"
+                else
+                    echo "[警告] 安装失败, 请检查网络后重试,"
+                    echo "       或参考 https://docs.astral.sh/uv/ 手动安装。"
+                fi
+                pause
+                ;;
+            3)
+                echo
+                if uv_available; then
+                    uv self update || echo "[警告] 升级失败 (仅独立安装版支持 self update)。"
+                else
+                    echo "[提示] uv 未安装, 请先使用选项 2 安装。"
+                fi
+                pause
+                ;;
+            *) err_wait "无效的选项！" ;;
+        esac
+    done
 }
 
 # ------------------------------------------------------------
@@ -1216,10 +1357,12 @@ torch_cuda() {
     echo
     echo "[信息] 即将安装 CUDA 版 torch/torchvision:"
     echo "       索引源: $TORCH_IDX"
+    pick_engine
+    if [ "$USE_UV" = "1" ]; then echo "       引擎  : uv (加速)"; else echo "       引擎  : pip"; fi
     ask "确认开始安装? (Y/N, 直接回车=Y): " CONFIRM
     case "$CONFIRM" in N|n) return ;; esac
     echo
-    if "$PY" -m pip install -U torch torchvision --index-url "$TORCH_IDX"; then
+    if run_pip_install -U torch torchvision --index-url "$TORCH_IDX"; then
         echo "[完成] PyTorch (CUDA) 安装完成！"
     else
         echo "[警告] PyTorch 安装异常，请检查上方报错信息。"
@@ -1233,10 +1376,12 @@ torch_cpu() {
     echo "[信息] 即将安装 CPU 版 torch/torchvision:"
     echo "       源: $SRC_DESC"
     [ "${#SRC_ARGS[@]}" -gt 0 ] && echo "       参数: ${SRC_ARGS[*]}"
+    pick_engine
+    if [ "$USE_UV" = "1" ]; then echo "       引擎  : uv (加速)"; else echo "       引擎  : pip"; fi
     ask "确认开始安装? (Y/N, 直接回车=Y): " CONFIRM
     case "$CONFIRM" in N|n) return ;; esac
     echo
-    if "$PY" -m pip install -U torch torchvision "${SRC_ARGS[@]}"; then
+    if run_pip_install -U torch torchvision "${SRC_ARGS[@]}"; then
         echo "[完成] PyTorch (CPU) 安装完成！"
     else
         echo "[警告] PyTorch 安装异常，请检查上方报错信息。"
@@ -1397,7 +1542,7 @@ offline_run() {
     else
         echo "[信息] 正在为 Python $full_ver 安装依赖 (锁定本地版本, 仅补装缺少的库)..."
     fi
-    if "$PY" -m pip install "${OFF_ARGS[@]}" -r "$REQ_TARGET"; then
+    if run_pip_install "${OFF_ARGS[@]}" -r "$REQ_TARGET"; then
         echo "[完成] Python $cur_ver 所有依赖安装完毕！"
     else
         echo "[警告] 部分依赖安装异常，请查看上方报错信息。"
@@ -2086,6 +2231,7 @@ main_menu() {
         echo "   5. 在线安装        依赖清单 / 单库 / PyTorch / pip 升级"
         echo "   6. 离线部署        制作离线包 / 仓库管理 / auto 静默"
         echo "   7. 环境诊断        库清单 / 查询 / 导出清单 / 清理缓存"
+        echo "   8. uv 工具链       安装 / 升级 / 检测 uv, 包安装提速"
         echo "----------------------------------------------------------"
         echo "   q. 退出程序"
         echo "=========================================================="
@@ -2098,6 +2244,7 @@ main_menu() {
             5) if ensure_py; then menu_online; fi ;;
             6) if ensure_py; then menu_offline; fi ;;
             7) if ensure_py; then menu_diag; fi ;;
+            8) menu_uv ;;
             q|Q) exit 0 ;;
             "") : ;;
             *) err_wait "无效的选项，请重新输入！" ;;

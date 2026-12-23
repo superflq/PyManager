@@ -6,7 +6,7 @@
 
 ```
   ======================================================
-    PyManager  v3.2.8
+    PyManager  v3.3.0
     Python 环境一体化管理工作站 (解释器 + 库)
   ======================================================
   Privilege : Administrator (writes system registry / system PATH)
